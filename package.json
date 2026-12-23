@@ -1,0 +1,13 @@
+{
+  "name": "aqua-html-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Просмотр HTML-файлов из папки: NestJS + Vue",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run start:dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "npm --prefix server run start"
+  }
+}

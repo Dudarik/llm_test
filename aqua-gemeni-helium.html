@@ -1,0 +1,3136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Живой Аквариум</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020a12;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #e8f5ff;
+    }
+
+    #aquarium {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .hint {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(4, 22, 36, 0.48);
+      border: 1px solid rgba(155, 225, 255, 0.18);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 13px;
+      letter-spacing: 0.2px;
+      color: rgba(226, 245, 255, 0.88);
+      pointer-events: none;
+      transition: opacity 1.1s ease, transform 1.1s ease;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .hint.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-10px);
+    }
+
+    .badge {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(4, 22, 36, 0.35);
+      border: 1px solid rgba(155, 225, 255, 0.14);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 12px;
+      color: rgba(205, 236, 255, 0.78);
+      pointer-events: none;
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+      transition: opacity 0.4s ease;
+    }
+
+    .controls-wrap {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .controls-wrap.auto-hidden {
+      opacity: 0.22;
+      transform: translateX(-50%) translateY(6px);
+    }
+
+    .controls-wrap:hover,
+    .controls-wrap:focus-within {
+      opacity: 1 !important;
+      transform: translateX(-50%) translateY(0) !important;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(5, 24, 38, 0.54);
+      border: 1px solid rgba(155, 225, 255, 0.2);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      flex-wrap: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .controls::-webkit-scrollbar {
+      display: none;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e4f4ff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(120, 210, 255, 0.18);
+      border-color: rgba(145, 225, 255, 0.32);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn.active {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: rgba(125, 220, 255, 0.55);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+      color: #ffffff;
+    }
+
+    .btn.sunset.active {
+      background: rgba(251, 146, 60, 0.3);
+      border-color: rgba(253, 186, 116, 0.58);
+      box-shadow: 0 0 14px rgba(251, 146, 60, 0.3);
+    }
+
+    .btn.night.active {
+      background: rgba(99, 102, 241, 0.34);
+      border-color: rgba(165, 180, 252, 0.58);
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.35);
+    }
+
+    .sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(160, 220, 255, 0.18);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .icon {
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .spawn-menu {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(5, 24, 38, 0.72);
+      border: 1px solid rgba(155, 225, 255, 0.25);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 25;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .spawn-menu.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 700px) {
+      .btn span.label {
+        display: none;
+      }
+      .btn {
+        padding: 8px 10px;
+      }
+      .hint {
+        font-size: 11.5px;
+        max-width: calc(100vw - 24px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="aquarium"></canvas>
+
+  <div class="hint" id="hint">
+    Клик — покормить рыбок • Двойной клик — лёгкий стук по стеклу • Ведите курсор — течение
+  </div>
+
+  <div class="badge" id="badge">
+    <span id="countText">Рыбки: 0</span>
+    <span id="modeText">День</span>
+  </div>
+
+  <div class="spawn-menu" id="spawnMenu" aria-label="Добавить обитателя">
+    <button class="btn" data-spawn="neon"><span class="icon">💠</span><span>Неон ×3</span></button>
+    <button class="btn" data-spawn="guppy"><span class="icon">✨</span><span>Гуппи</span></button>
+    <button class="btn" data-spawn="goldfish"><span class="icon">🐠</span><span>Вуалехвост</span></button>
+    <button class="btn" data-spawn="angel"><span class="icon">🐟</span><span>Скалярия</span></button>
+    <button class="btn" data-spawn="betta"><span class="icon">🦋</span><span>Петушок</span></button>
+    <button class="btn" data-spawn="cory"><span class="icon">🐡</span><span>Коридорас</span></button>
+    <button class="btn" data-spawn="shrimp"><span class="icon">🦐</span><span>Креветка</span></button>
+  </div>
+
+  <div class="controls-wrap" id="controlsWrap">
+    <div class="controls">
+      <button class="btn" id="btnFeed" title="Бросить корм">
+        <span class="icon">🍃</span><span class="label">Кормить</span>
+      </button>
+      <button class="btn" id="btnSpawn" title="Добавить обитателя">
+        <span class="icon">➕</span><span class="label">Добавить</span>
+      </button>
+      <div class="sep"></div>
+      <button class="btn active" id="btnDay" data-light="day" title="Дневной свет">
+        <span class="icon">☀️</span><span class="label">День</span>
+      </button>
+      <button class="btn sunset" id="btnSunset" data-light="sunset" title="Закат">
+        <span class="icon">🌇</span><span class="label">Закат</span>
+      </button>
+      <button class="btn night" id="btnNight" data-light="night" title="Ночная подсветка">
+        <span class="icon">🌙</span><span class="label">Ночь</span>
+      </button>
+      <div class="sep"></div>
+      <button class="btn active" id="btnBubbles" title="Пузырьки воздуха">
+        <span class="icon">🫧</span><span class="label">Аэрация</span>
+      </button>
+      <button class="btn" id="btnCurrent" title="Сила течения">
+        <span class="icon">🌊</span><span class="label" id="currentLabel">Спокойно</span>
+      </button>
+      <button class="btn" id="btnSound" title="Подводные звуки">
+        <span class="icon" id="soundIcon">🔇</span><span class="label">Звук</span>
+      </button>
+      <div class="sep"></div>
+      <button class="btn" id="btnPause" title="Пауза">
+        <span class="icon" id="pauseIcon">⏸</span>
+      </button>
+      <button class="btn" id="btnFullscreen" title="Во весь экран">
+        <span class="icon">⛶</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("aquarium");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      // UI Elements
+      const hintEl = document.getElementById("hint");
+      const countText = document.getElementById("countText");
+      const modeText = document.getElementById("modeText");
+      const controlsWrap = document.getElementById("controlsWrap");
+      const spawnMenu = document.getElementById("spawnMenu");
+      const btnFeed = document.getElementById("btnFeed");
+      const btnSpawn = document.getElementById("btnSpawn");
+      const btnBubbles = document.getElementById("btnBubbles");
+      const btnCurrent = document.getElementById("btnCurrent");
+      const currentLabel = document.getElementById("currentLabel");
+      const btnSound = document.getElementById("btnSound");
+      const soundIcon = document.getElementById("soundIcon");
+      const btnPause = document.getElementById("btnPause");
+      const pauseIcon = document.getElementById("pauseIcon");
+      const btnFullscreen = document.getElementById("btnFullscreen");
+      const lightBtns = [
+        document.getElementById("btnDay"),
+        document.getElementById("btnSunset"),
+        document.getElementById("btnNight")
+      ];
+
+      // Helpers
+      const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const randInt = (min, max) => Math.floor(rand(min, max + 1));
+      const smoothAngleDiff = (target, current) => {
+        let d = (target - current) % (Math.PI * 2);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      };
+      const lerpColor = (c1, c2, t) => [
+        Math.round(lerp(c1[0], c2[0], t)),
+        Math.round(lerp(c1[1], c2[1], t)),
+        Math.round(lerp(c1[2], c2[2], t))
+      ];
+      const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+      // Canvas size & DPR
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Lighting themes
+      const THEMES = {
+        day: {
+          label: "День",
+          waterTop: [22, 134, 168],
+          waterMid: [9, 76, 114],
+          waterDeep: [4, 34, 58],
+          surfaceGlow: [210, 250, 255],
+          rayColor: [185, 245, 255],
+          rayAlpha: 0.125,
+          causticColor: [165, 242, 255],
+          causticAlpha: 0.22,
+          sandTop: [198, 174, 128],
+          sandMid: [152, 129, 91],
+          sandBot: [92, 74, 50],
+          fogColor: [14, 92, 128],
+          ambientTint: [0, 20, 40],
+          ambientAlpha: 0.04,
+          neonBoost: 0.55,
+          bgPlantTint: [16, 78, 84],
+          rockLight: [98, 112, 118],
+          rockDark: [38, 49, 58],
+          woodLight: [108, 72, 46],
+          woodDark: [44, 28, 18]
+        },
+        sunset: {
+          label: "Закат",
+          waterTop: [120, 88, 112],
+          waterMid: [42, 54, 92],
+          waterDeep: [10, 24, 48],
+          surfaceGlow: [255, 206, 162],
+          rayColor: [255, 190, 125],
+          rayAlpha: 0.145,
+          causticColor: [255, 200, 145],
+          causticAlpha: 0.2,
+          sandTop: [176, 138, 108],
+          sandMid: [128, 96, 74],
+          sandBot: [68, 48, 40],
+          fogColor: [48, 52, 86],
+          ambientTint: [45, 18, 28],
+          ambientAlpha: 0.1,
+          neonBoost: 0.82,
+          bgPlantTint: [34, 58, 72],
+          rockLight: [96, 86, 94],
+          rockDark: [34, 32, 44],
+          woodLight: [96, 58, 42],
+          woodDark: [38, 20, 18]
+        },
+        night: {
+          label: "Ночь",
+          waterTop: [14, 42, 82],
+          waterMid: [6, 22, 50],
+          waterDeep: [2, 10, 26],
+          surfaceGlow: [125, 185, 255],
+          rayColor: [110, 168, 255],
+          rayAlpha: 0.095,
+          causticColor: [105, 175, 255],
+          causticAlpha: 0.15,
+          sandTop: [78, 92, 112],
+          sandMid: [48, 58, 74],
+          sandBot: [24, 30, 42],
+          fogColor: [8, 24, 54],
+          ambientTint: [2, 8, 26],
+          ambientAlpha: 0.26,
+          neonBoost: 1.25,
+          bgPlantTint: [10, 34, 56],
+          rockLight: [48, 62, 80],
+          rockDark: [18, 24, 36],
+          woodLight: [46, 36, 34],
+          woodDark: [18, 14, 16]
+        }
+      };
+
+      // Clone initial theme state for smooth transitions
+      let targetThemeKey = "day";
+      const curTheme = JSON.parse(JSON.stringify(THEMES.day));
+
+      // Simulation settings & state
+      const CURRENT_MODES = [
+        { name: "Спокойно", strength: 0.45 },
+        { name: "Среднее", strength: 1.0 },
+        { name: "Сильное", strength: 1.85 }
+      ];
+      let currentModeIdx = 0;
+      let bubblesEnabled = true;
+      let paused = false;
+      let simTime = 0;
+      let lastFrame = performance.now();
+
+      // Pointer & interaction
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        vx: 0,
+        vy: 0,
+        active: false,
+        lastMove: 0
+      };
+      const shockwaves = []; // glass taps & splashes
+      const surfaceRipples = []; // expanding ellipses on water surface
+
+      // Ambient Web Audio engine
+      const Sound = (() => {
+        let ac = null;
+        let master = null;
+        let noiseSource = null;
+        let filterNode = null;
+        let enabled = false;
+        let popTimer = null;
+
+        function ensureContext() {
+          if (ac) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          ac = new AudioCtx();
+          master = ac.createGain();
+          master.gain.value = 0;
+          master.connect(ac.destination);
+
+          // Soft underwater pink-ish filtered rumble
+          const bufferSize = ac.sampleRate * 3;
+          const buf = ac.createBuffer(1, bufferSize, ac.sampleRate);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            data[i] = (b0 + b1 + b2 + white * 0.01) * 0.45;
+          }
+
+          noiseSource = ac.createBufferSource();
+          noiseSource.buffer = buf;
+          noiseSource.loop = true;
+
+          filterNode = ac.createBiquadFilter();
+          filterNode.type = "lowpass";
+          filterNode.frequency.value = 260;
+          filterNode.Q.value = 0.8;
+
+          const subGain = ac.createGain();
+          subGain.gain.value = 0.28;
+
+          noiseSource.connect(filterNode);
+          filterNode.connect(subGain);
+          subGain.connect(master);
+          noiseSource.start();
+        }
+
+        function scheduleBubblePop() {
+          if (!enabled || !ac) return;
+          const delay = rand(220, 1400);
+          popTimer = setTimeout(() => {
+            if (enabled && bubblesEnabled && ac.state === "running") {
+              playBubble(rand(0.015, 0.045));
+            }
+            scheduleBubblePop();
+          }, delay);
+        }
+
+        function playBubble(vol = 0.04) {
+          if (!enabled || !ac || ac.state !== "running") return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          const startFreq = rand(240, 560);
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(startFreq * rand(1.9, 2.8), now + 0.085);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+
+        function playSplash() {
+          if (!enabled || !ac || ac.state !== "running") return;
+          const now = ac.currentTime;
+          // Soft plop
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.13);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.09, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+
+        function playTap() {
+          if (!enabled || !ac || ac.state !== "running") return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(185, now);
+          osc.frequency.exponentialRampToValueAtTime(72, now + 0.14);
+          g.gain.setValueAtTime(0.14, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+
+        function toggle() {
+          ensureContext();
+          if (!ac) return false;
+          enabled = !enabled;
+          if (enabled) {
+            if (ac.state === "suspended") ac.resume();
+            master.gain.cancelScheduledValues(ac.currentTime);
+            master.gain.setTargetAtTime(0.65, ac.currentTime, 0.25);
+            scheduleBubblePop();
+          } else {
+            clearTimeout(popTimer);
+            master.gain.cancelScheduledValues(ac.currentTime);
+            master.gain.setTargetAtTime(0, ac.currentTime, 0.15);
+          }
+          return enabled;
+        }
+
+        return { toggle, playBubble, playSplash, playTap, isEnabled: () => enabled };
+      })();
+
+      // Water surface Y profile
+      function surfaceY(x, t = simTime) {
+        const base = Math.max(26, H * 0.068);
+        const amp = 2.6 + CURRENT_MODES[currentModeIdx].strength * 2.2;
+        return (
+          base +
+          Math.sin(x * 0.008 + t * 1.15) * amp +
+          Math.sin(x * 0.019 - t * 1.7 + 1.2) * (amp * 0.48) +
+          Math.sin(x * 0.037 + t * 2.6 + 2.4) * (amp * 0.2)
+        );
+      }
+
+      // Substrate (sand bed) height profile
+      function sandY(x) {
+        const nx = x / Math.max(1, W);
+        return (
+          H * 0.875 +
+          Math.sin(nx * Math.PI * 2.1 - 0.5) * H * 0.032 +
+          Math.sin(nx * Math.PI * 4.7 + 1.1) * H * 0.012 -
+          Math.pow(nx - 0.16, 2) * H * 0.018 +
+          Math.cos(nx * Math.PI * 1.0) * H * 0.01
+        );
+      }
+
+      // World Entities
+      const pebbles = [];
+      const bgPlants = [];
+      const plants = [];
+      const fgPlants = [];
+      const rocks = [];
+      const floaters = []; // floating frogbit / duckweed on water surface
+      const bubbles = [];
+      const food = [];
+      const particles = []; // floating plankton / micro-detritus
+      const sandPuffs = []; // puffs raised by foraging corydoras
+      const godRays = [];
+      const fish = [];
+      const shrimps = [];
+      const snails = [];
+
+      // Offscreen film/glass noise texture for tactile underwater depth
+      const grainCanvas = document.createElement("canvas");
+      grainCanvas.width = 180;
+      grainCanvas.height = 180;
+      const gctx = grainCanvas.getContext("2d");
+      let grainPattern = null;
+
+      function buildGrain() {
+        const img = gctx.createImageData(grainCanvas.width, grainCanvas.height);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = 128 + (Math.random() - 0.5) * 60;
+          img.data[i] = v;
+          img.data[i + 1] = v;
+          img.data[i + 2] = v;
+          img.data[i + 3] = 10;
+        }
+        gctx.putImageData(img, 0, 0);
+        grainPattern = ctx.createPattern(grainCanvas, "repeat");
+      }
+
+      // Hardscape generators
+      function buildAquascape() {
+        pebbles.length = 0;
+        bgPlants.length = 0;
+        plants.length = 0;
+        fgPlants.length = 0;
+        rocks.length = 0;
+        floaters.length = 0;
+        godRays.length = 0;
+
+        // Floating frogbit / duckweed clusters near left & right surface edges
+        const floaterGroups = [
+          { x: 0.08, spread: 0.08, n: 8 },
+          { x: 0.22, spread: 0.05, n: 4 },
+          { x: 0.78, spread: 0.06, n: 5 },
+          { x: 0.91, spread: 0.07, n: 8 }
+        ];
+        for (const fg of floaterGroups) {
+          for (let i = 0; i < fg.n; i++) {
+            floaters.push({
+              xNorm: clamp(fg.x + rand(-fg.spread, fg.spread), 0.02, 0.98),
+              r: rand(7, 15),
+              rootLen: rand(22, 62),
+              roots: randInt(2, 4),
+              phase: rand(0, Math.PI * 2),
+              hue: rand(104, 134),
+              driftOffset: 0
+            });
+          }
+        }
+
+        // God rays
+        const rayCount = 9;
+        for (let i = 0; i < rayCount; i++) {
+          godRays.push({
+            xNorm: rand(0.03, 0.97),
+            width: rand(0.045, 0.14),
+            phase: rand(0, Math.PI * 2),
+            speed: rand(0.18, 0.45),
+            sway: rand(0.015, 0.045),
+            alpha: rand(0.45, 1.0)
+          });
+        }
+
+        // Layered smooth river stones / slate rocks
+        const rockDefs = [
+          // Left main cluster
+          { xn: 0.14, rx: 0.095, ry: 0.085, yOff: 0.01, seed: 1.2, moss: true, layer: 0 },
+          { xn: 0.22, rx: 0.068, ry: 0.06, yOff: 0.018, seed: 2.5, moss: true, layer: 1 },
+          { xn: 0.08, rx: 0.055, ry: 0.042, yOff: 0.022, seed: 4.1, moss: true, layer: 1 },
+          // Right cluster
+          { xn: 0.84, rx: 0.11, ry: 0.105, yOff: 0.01, seed: 3.3, moss: true, layer: 0 },
+          { xn: 0.75, rx: 0.062, ry: 0.052, yOff: 0.02, seed: 5.7, moss: true, layer: 1 },
+          { xn: 0.92, rx: 0.058, ry: 0.048, yOff: 0.016, seed: 7.2, moss: false, layer: 1 },
+          // Midground accent stones
+          { xn: 0.49, rx: 0.042, ry: 0.024, yOff: 0.024, seed: 8.4, moss: true, layer: 1 },
+          { xn: 0.54, rx: 0.026, ry: 0.018, yOff: 0.028, seed: 9.1, moss: false, layer: 1 }
+        ];
+        for (const r of rockDefs) {
+          const pts = [];
+          const segs = 14;
+          for (let i = 0; i < segs; i++) {
+            const a = (i / segs) * Math.PI * 2;
+            const n =
+              1 +
+              0.13 * Math.sin(a * 3 + r.seed) +
+              0.08 * Math.cos(a * 5 - r.seed * 1.4);
+            pts.push({ a, n });
+          }
+          rocks.push({ ...r, pts });
+        }
+
+        // Sand pebbles & tiny shell chips
+        const pebCount = Math.min(95, Math.floor(W / 14));
+        for (let i = 0; i < pebCount; i++) {
+          const xNorm = Math.random();
+          const depth = Math.random();
+          pebbles.push({
+            xNorm,
+            yOff: depth * H * 0.09 + 6,
+            rx: rand(2.5, 8.5) * (0.65 + depth * 0.55),
+            ry: rand(1.4, 4.2) * (0.65 + depth * 0.55),
+            rot: rand(-0.4, 0.4),
+            tone: rand(-26, 28),
+            kind: Math.random() < 0.08 ? "shell" : "stone"
+          });
+        }
+
+        // Background tall Vallisneria silhouettes
+        const bgCount = Math.floor(W / 32);
+        for (let i = 0; i < bgCount; i++) {
+          const xNorm = rand(0.01, 0.99);
+          // Leave central swimming window slightly more open
+          if (xNorm > 0.36 && xNorm < 0.64 && Math.random() < 0.55) continue;
+          bgPlants.push(createPlant(xNorm, "vallis", rand(0.32, 0.58), true));
+        }
+
+        // Midground lush varied plants
+        const clusters = [
+          { x: 0.05, spread: 0.06, n: 6, types: ["vallis", "sword"] },
+          { x: 0.16, spread: 0.08, n: 7, types: ["cabomba", "rotala", "sword"] },
+          { x: 0.28, spread: 0.05, n: 5, types: ["vallis", "rotala"] },
+          { x: 0.43, spread: 0.04, n: 3, types: ["anubias", "cabomba"] },
+          { x: 0.66, spread: 0.06, n: 5, types: ["cabomba", "anubias", "vallis"] },
+          { x: 0.78, spread: 0.08, n: 7, types: ["rotala", "sword", "cabomba"] },
+          { x: 0.92, spread: 0.06, n: 7, types: ["vallis", "cabomba", "sword"] }
+        ];
+        for (const c of clusters) {
+          for (let i = 0; i < c.n; i++) {
+            const type = c.types[randInt(0, c.types.length - 1)];
+            const hRatio =
+              type === "vallis"
+                ? rand(0.36, 0.66)
+                : type === "cabomba"
+                ? rand(0.28, 0.5)
+                : type === "rotala"
+                ? rand(0.22, 0.42)
+                : type === "sword"
+                ? rand(0.18, 0.33)
+                : rand(0.11, 0.18);
+            plants.push(createPlant(clamp(c.x + rand(-c.spread, c.spread), 0.01, 0.99), type, hRatio, false));
+          }
+        }
+        plants.sort((a, b) => a.depth - b.depth);
+
+        // Foreground soft framing blades
+        for (let i = 0; i < 12; i++) {
+          const isLeft = i < 6;
+          const xNorm = isLeft ? rand(0.0, 0.2) : rand(0.8, 1.0);
+          fgPlants.push({
+            xNorm,
+            heightRatio: rand(0.12, 0.26),
+            width: rand(7, 13),
+            curve: rand(-0.25, 0.25),
+            phase: rand(0, Math.PI * 2),
+            hue: rand(125, 148),
+            push: 0,
+            pushVel: 0
+          });
+        }
+      }
+
+      function createPlant(xNorm, type, heightRatio, isBg) {
+        const segs = type === "vallis" ? 10 : type === "cabomba" ? 9 : type === "rotala" ? 8 : 6;
+        const hue =
+          type === "rotala"
+            ? rand(350, 382) % 360 // lush coral-red / copper
+            : type === "cabomba"
+            ? rand(110, 135)
+            : type === "sword"
+            ? rand(105, 128)
+            : type === "anubias"
+            ? rand(122, 144)
+            : rand(120, 152);
+        const leafCount =
+          type === "sword" ? randInt(5, 8) : type === "anubias" ? randInt(4, 6) : 1;
+        const blades = [];
+        for (let i = 0; i < leafCount; i++) {
+          blades.push({
+            angleOffset: lerp(-0.85, 0.85, leafCount === 1 ? 0.5 : i / (leafCount - 1)) + rand(-0.1, 0.1),
+            lenScale: rand(0.65, 1.08),
+            widthScale: rand(0.8, 1.25),
+            phase: rand(0, Math.PI * 2)
+          });
+        }
+        return {
+          xNorm,
+          type,
+          heightRatio,
+          isBg,
+          segs,
+          hue,
+          sat: type === "rotala" ? rand(58, 76) : rand(44, 66),
+          light: isBg ? rand(20, 28) : rand(28, 42),
+          width:
+            type === "vallis"
+              ? rand(6, 12)
+              : type === "sword"
+              ? rand(18, 28)
+              : type === "anubias"
+              ? rand(20, 32)
+              : rand(3, 5),
+          phase: rand(0, Math.PI * 2),
+          freq: rand(0.85, 1.45),
+          depth: isBg ? rand(0, 0.25) : rand(0.3, 0.95),
+          push: 0,
+          pushVel: 0,
+          pearlTimer: rand(2, 14),
+          blades
+        };
+      }
+
+      // Micro-particles (plankton/organic motes catching god rays)
+      function initParticles() {
+        particles.length = 0;
+        const n = Math.min(110, Math.floor((W * H) / 14000));
+        for (let i = 0; i < n; i++) {
+          particles.push({
+            x: rand(0, W),
+            y: rand(surfaceY(W * 0.5), H * 0.9),
+            r: rand(0.7, 2.2),
+            vx: rand(-5, 8),
+            vy: rand(-3, 5),
+            phase: rand(0, Math.PI * 2),
+            alpha: rand(0.14, 0.52)
+          });
+        }
+      }
+
+      // Air stones positions
+      function getAirStones() {
+        return [
+          { x: W * 0.19, y: sandY(W * 0.19) - 10, rate: 1.0 },
+          { x: W * 0.80, y: sandY(W * 0.80) - 8, rate: 0.72 }
+        ];
+      }
+
+      function spawnBubble(x, y, r = null, riseMult = 1) {
+        bubbles.push({
+          x,
+          y,
+          r: r ?? rand(1.6, 5.8),
+          vy: rand(42, 92) * riseMult,
+          wobbleAmp: rand(8, 22),
+          wobbleFreq: rand(2.2, 4.8),
+          phase: rand(0, Math.PI * 2),
+          alpha: rand(0.35, 0.82),
+          life: 0
+        });
+      }
+
+      function spawnFood(x, y, count = 6) {
+        const sy = surfaceY(x);
+        const startY = Math.max(sy + 4, Math.min(y, sy + 28));
+        addRipple(x, sy, 14, 0.55);
+        Sound.playSplash();
+        for (let i = 0; i < count; i++) {
+          food.push({
+            x: x + rand(-26, 26),
+            y: startY + rand(-6, 12),
+            vx: rand(-14, 14),
+            vy: rand(16, 36),
+            size: rand(2.8, 5.4),
+            rot: rand(0, Math.PI * 2),
+            vrot: rand(-2.2, 2.2),
+            phase: rand(0, Math.PI * 2),
+            color: ["#d97736", "#b85d28", "#e09f42", "#8fa038"][randInt(0, 3)],
+            settled: false,
+            life: 24 + rand(0, 10)
+          });
+        }
+      }
+
+      function addRipple(x, y, maxR = 45, alpha = 0.65) {
+        surfaceRipples.push({ x, y, r: 4, maxR, alpha });
+      }
+
+      function addShockwave(x, y) {
+        shockwaves.push({ x, y, r: 8, maxR: Math.max(W, H) * 0.28, alpha: 0.75 });
+        Sound.playTap();
+        // Startle nearby fish
+        for (const f of fish) {
+          const dx = f.x - x;
+          const dy = f.y - y;
+          const d = Math.hypot(dx, dy);
+          if (d < 340) {
+            const strength = (1 - d / 340) * (f.species === "neon" ? 270 : 190);
+            const ang = Math.atan2(dy, dx);
+            f.vx += Math.cos(ang) * strength;
+            f.vy += Math.sin(ang) * strength;
+            f.startle = Math.max(f.startle, 1.0 - d / 420);
+          }
+        }
+        // Startle shrimps with quick backward flick
+        for (const s of shrimps) {
+          if (Math.hypot(s.x - x, s.y - y) < 220) {
+            s.flick = 0.65;
+            s.dir = s.x >= x ? 1 : -1;
+          }
+        }
+      }
+
+      // ============ ARTICULATED FISH ENGINE ============
+      const SPECIES_CFG = {
+        neon: {
+          name: "Неон",
+          length: [26, 33],
+          heightRatio: 0.30,
+          speed: [54, 88],
+          maxSpeed: 165,
+          turnRate: 6.2,
+          tailFreq: 13.5,
+          zone: [0.22, 0.74]
+        },
+        guppy: {
+          name: "Гуппи",
+          length: [30, 38],
+          heightRatio: 0.30,
+          speed: [42, 68],
+          maxSpeed: 135,
+          turnRate: 5.5,
+          tailFreq: 11.5,
+          zone: [0.14, 0.50]
+        },
+        goldfish: {
+          name: "Вуалехвост",
+          length: [58, 72],
+          heightRatio: 0.45,
+          speed: [32, 52],
+          maxSpeed: 110,
+          turnRate: 3.1,
+          tailFreq: 6.4,
+          zone: [0.20, 0.72]
+        },
+        angel: {
+          name: "Скалярия",
+          length: [52, 66],
+          heightRatio: 0.88,
+          speed: [24, 42],
+          maxSpeed: 98,
+          turnRate: 2.8,
+          tailFreq: 4.8,
+          zone: [0.22, 0.70]
+        },
+        betta: {
+          name: "Петушок",
+          length: [50, 60],
+          heightRatio: 0.34,
+          speed: [26, 46],
+          maxSpeed: 108,
+          turnRate: 3.6,
+          tailFreq: 6.8,
+          zone: [0.18, 0.62]
+        },
+        cory: {
+          name: "Коридорас",
+          length: [36, 44],
+          heightRatio: 0.38,
+          speed: [34, 58],
+          maxSpeed: 115,
+          turnRate: 4.4,
+          tailFreq: 9.8,
+          zone: [0.78, 0.94]
+        }
+      };
+
+      const GUPPY_PALETTES = [
+        { body: "#f4d35e", tail1: "#ff6b6b", tail2: "#ffd166" },
+        { body: "#c4e0e5", tail1: "#4ecdc4", tail2: "#556270" },
+        { body: "#ffd6e0", tail1: "#ff5c8a", tail2: "#72efdd" },
+        { body: "#e2f1af", tail1: "#5e60ce", tail2: "#48bfe3" }
+      ];
+
+      const BETTA_PALETTES = [
+        { body: "#1d4ed8", fin1: "#2563eb", fin2: "#a855f7", accent: "#38bdf8" },
+        { body: "#991b1b", fin1: "#ef4444", fin2: "#f59e0b", accent: "#fca5a5" },
+        { body: "#0f766e", fin1: "#14b8a6", fin2: "#3b82f6", accent: "#99f6e4" }
+      ];
+
+      const GOLDFISH_PALETTES = [
+        { base: "#ff8c24", belly: "#fff3d6", spots: ["#d9381e", "#ffffff"], fin: "rgba(255,210,145,0.72)" },
+        { base: "#fff2df", belly: "#fffaf0", spots: ["#e85d04", "#c92a2a", "#2b2d42"], fin: "rgba(255,244,228,0.74)" },
+        { base: "#f4a226", belly: "#fff5d8", spots: ["#ff5a1f", "#ffe19c"], fin: "rgba(255,222,165,0.7)" }
+      ];
+
+      function createFish(species, x = null, y = null) {
+        const cfg = SPECIES_CFG[species];
+        const len = rand(cfg.length[0], cfg.length[1]);
+        const dir = Math.random() < 0.5 ? 0 : Math.PI;
+        const speed = rand(cfg.speed[0], cfg.speed[1]);
+        const startX = x ?? rand(W * 0.12, W * 0.88);
+        const minY = surfaceY(startX) + len * 0.6 + 20;
+        const maxY = sandY(startX) - 18;
+        const startY =
+          y ??
+          (species === "cory"
+            ? sandY(startX) - rand(8, 22)
+            : lerp(minY, maxY, rand(cfg.zone[0], cfg.zone[1])));
+
+        let palette = null;
+        if (species === "guppy") palette = GUPPY_PALETTES[randInt(0, GUPPY_PALETTES.length - 1)];
+        if (species === "betta") palette = BETTA_PALETTES[randInt(0, BETTA_PALETTES.length - 1)];
+        if (species === "goldfish") palette = GOLDFISH_PALETTES[randInt(0, GOLDFISH_PALETTES.length - 1)];
+
+        return {
+          species,
+          x: startX,
+          y: startY,
+          vx: Math.cos(dir) * speed,
+          vy: rand(-6, 6),
+          heading: dir,
+          length: len,
+          depth: species === "neon" ? rand(0.35, 0.92) : species === "cory" ? rand(0.6, 0.95) : rand(0.3, 0.98),
+          baseSpeed: speed,
+          phase: rand(0, Math.PI * 2),
+          breathPhase: rand(0, Math.PI * 2),
+          bend: 0,
+          wanderAngle: rand(0, Math.PI * 2),
+          wanderTimer: rand(1, 3.5),
+          pauseTimer: 0,
+          startle: 0,
+          gulpTimer: 0,
+          forageTimer: rand(0.5, 2.5),
+          palette,
+          spotsSeed: rand(0, 100),
+          angelBarTint: Math.random() < 0.5 ? "silver" : "marble",
+          eyeLook: { x: 0, y: 0 },
+          pearlCooldown: rand(4, 14)
+        };
+      }
+
+      function createShrimp(x = null) {
+        const sx = x ?? rand(W * 0.1, W * 0.9);
+        return {
+          x: sx,
+          y: sandY(sx) - 4,
+          dir: Math.random() < 0.5 ? 1 : -1,
+          speed: rand(12, 24),
+          phase: rand(0, Math.PI * 2),
+          restTimer: rand(0, 2.5),
+          flick: 0,
+          vy: 0,
+          size: rand(12, 16),
+          color: Math.random() < 0.78 ? "#e63946" : "#f77f00"
+        };
+      }
+
+      function createSnail(x = null) {
+        const sx = x ?? rand(W * 0.15, W * 0.85);
+        return {
+          x: sx,
+          y: sandY(sx) - 6,
+          dir: Math.random() < 0.5 ? 1 : -1,
+          speed: rand(4.5, 7.5),
+          phase: rand(0, Math.PI * 2),
+          size: rand(11, 14),
+          shellColor: Math.random() < 0.5 ? "#d4a373" : "#bc8a5f"
+        };
+      }
+
+      function initCreatures() {
+        fish.length = 0;
+        shrimps.length = 0;
+        snails.length = 0;
+
+        // Vibrant Neon Tetra school
+        const cx = W * 0.52;
+        const cy = H * 0.42;
+        for (let i = 0; i < 15; i++) {
+          fish.push(createFish("neon", cx + rand(-110, 110), cy + rand(-55, 55)));
+        }
+        // Graceful Angelfish pair
+        fish.push(createFish("angel", W * 0.34, H * 0.40));
+        fish.push(createFish("angel", W * 0.69, H * 0.36));
+        // Flowing Veiltail Goldfish
+        fish.push(createFish("goldfish", W * 0.25, H * 0.52));
+        fish.push(createFish("goldfish", W * 0.62, H * 0.54));
+        // Iridescent Betta centerpiece
+        fish.push(createFish("betta", W * 0.48, H * 0.31));
+        // Lively Guppies near upper zone
+        for (let i = 0; i < 5; i++) {
+          fish.push(createFish("guppy"));
+        }
+        // Bottom foraging Corydoras catfish
+        for (let i = 0; i < 3; i++) {
+          fish.push(createFish("cory"));
+        }
+        // Red Cherry Shrimps
+        for (let i = 0; i < 4; i++) {
+          shrimps.push(createShrimp());
+        }
+        // Snails
+        snails.push(createSnail(W * 0.28));
+        snails.push(createSnail(W * 0.72));
+
+        updateCountBadge();
+      }
+
+      function updateCountBadge() {
+        const total = fish.length + shrimps.length + snails.length;
+        countText.textContent = `Обитатели: ${total}`;
+      }
+
+      function spawnByType(type) {
+        const cap = 72;
+        if (fish.length + shrimps.length >= cap) return;
+        if (type === "neon") {
+          const sx = rand(W * 0.2, W * 0.8);
+          const sy = rand(H * 0.25, H * 0.6);
+          for (let i = 0; i < 3; i++) {
+            fish.push(createFish("neon", sx + rand(-30, 30), sy + rand(-20, 20)));
+          }
+        } else if (type === "shrimp") {
+          shrimps.push(createShrimp());
+        } else {
+          fish.push(createFish(type));
+        }
+        updateCountBadge();
+        Sound.playBubble(0.05);
+      }
+
+      // ============ UPDATE LOOP ============
+      function updateTheme(dt) {
+        const target = THEMES[targetThemeKey];
+        const k = clamp(dt * 1.9, 0, 1);
+        for (const key of Object.keys(target)) {
+          if (typeof target[key] === "number") {
+            curTheme[key] = lerp(curTheme[key], target[key], k);
+          } else if (Array.isArray(target[key])) {
+            curTheme[key] = lerpColor(curTheme[key], target[key], k);
+          }
+        }
+      }
+
+      function updatePlants(dt) {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        const all = [...bgPlants, ...plants, ...fgPlants];
+        for (const p of all) {
+          // Spring return to zero push
+          const spring = -p.push * 10 - p.pushVel * 3.8;
+          p.pushVel += spring * dt;
+          p.push += p.pushVel * dt;
+          p.push = clamp(p.push, -1.25, 1.25);
+
+          // Pointer sweeps create invisible water wave pushing plants
+          if (pointer.active && Math.hypot(pointer.vx, pointer.vy) > 30) {
+            const px = p.xNorm * W;
+            const py = sandY(px) - H * p.heightRatio * 0.55;
+            const d = Math.hypot(pointer.x - px, pointer.y - py);
+            if (d < 120) {
+              p.pushVel += (pointer.vx / 280) * (1 - d / 120) * 6 * dt;
+            }
+          }
+
+          // Subtle plant pearling (oxygen bubbles releasing from leaves)
+          if (!p.isBg && p.pearlTimer !== undefined && bubblesEnabled) {
+            p.pearlTimer -= dt;
+            if (p.pearlTimer <= 0) {
+              p.pearlTimer = rand(8, 26) / (0.6 + currentStr * 0.4);
+              const px = p.xNorm * W;
+              const py = sandY(px) - H * p.heightRatio * rand(0.45, 0.92);
+              spawnBubble(px + rand(-8, 8), py, rand(1.1, 2.5), 0.72);
+            }
+          }
+        }
+      }
+
+      function updateBubbles(dt) {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        if (bubblesEnabled) {
+          const stones = getAirStones();
+          for (const st of stones) {
+            if (Math.random() < dt * (7.5 + currentStr * 3.5) * st.rate) {
+              spawnBubble(st.x + rand(-18, 18), st.y + rand(-3, 2));
+            }
+          }
+        }
+
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const b = bubbles[i];
+          b.life += dt;
+          // Bubbles expand very slightly as pressure drops
+          const depthRatio = 1 - b.y / H;
+          b.r += dt * 0.25;
+          b.y -= b.vy * dt * (0.9 + depthRatio * 0.35);
+          b.x +=
+            (Math.sin(simTime * b.wobbleFreq + b.phase) * b.wobbleAmp +
+              Math.sin(simTime * 0.6 + b.y * 0.01) * currentStr * 18) *
+            dt;
+
+          // Surface pop
+          const sy = surfaceY(b.x);
+          if (b.y <= sy + b.r * 0.5) {
+            addRipple(b.x, sy, b.r * 4.5 + 8, 0.32);
+            bubbles.splice(i, 1);
+          }
+        }
+      }
+
+      function updateFood(dt) {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        for (let i = food.length - 1; i >= 0; i--) {
+          const f = food[i];
+          f.life -= dt;
+          const ground = sandY(f.x) - 3;
+          if (!f.settled) {
+            f.vx += (Math.sin(simTime * 1.4 + f.phase) * 18 + currentStr * 8 - f.vx) * dt * 1.6;
+            f.vy += (20 + f.size * 2.1 - f.vy) * dt * 2.2;
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.rot += f.vrot * dt;
+            if (f.x < 12) { f.x = 12; f.vx *= -0.5; }
+            if (f.x > W - 12) { f.x = W - 12; f.vx *= -0.5; }
+            if (f.y >= ground) {
+              f.y = ground;
+              f.settled = true;
+              f.vx = 0;
+              f.vy = 0;
+            }
+          }
+          if (f.life <= 0) {
+            food.splice(i, 1);
+          }
+        }
+      }
+
+      function updateParticles(dt) {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        for (const pt of particles) {
+          pt.x += (pt.vx + Math.sin(simTime * 0.5 + pt.phase) * 5 + currentStr * 12) * dt;
+          pt.y += (pt.vy + Math.cos(simTime * 0.4 + pt.phase) * 3) * dt;
+          if (pt.x > W + 10) pt.x = -10;
+          if (pt.x < -10) pt.x = W + 10;
+          const sy = surfaceY(pt.x) + 4;
+          const by = sandY(pt.x) - 4;
+          if (pt.y < sy) pt.y = by - 5;
+          if (pt.y > by) pt.y = sy + 5;
+        }
+
+        for (let i = sandPuffs.length - 1; i >= 0; i--) {
+          const p = sandPuffs[i];
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 12 * dt;
+          p.vx *= 0.96;
+          p.r += dt * 4.5;
+          if (p.life <= 0) sandPuffs.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const s = shockwaves[i];
+          s.r += 420 * dt;
+          s.alpha = Math.max(0, 1 - s.r / s.maxR) * 0.72;
+          if (s.r >= s.maxR) shockwaves.splice(i, 1);
+        }
+
+        for (let i = surfaceRipples.length - 1; i >= 0; i--) {
+          const r = surfaceRipples[i];
+          r.r += 44 * dt;
+          r.alpha = Math.max(0, (1 - r.r / r.maxR) * 0.65);
+          if (r.r >= r.maxR) surfaceRipples.splice(i, 1);
+        }
+      }
+
+      function updateFish(dt) {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        const pointerFresh = pointer.active && performance.now() - pointer.lastMove < 4500;
+
+        for (const f of fish) {
+          const cfg = SPECIES_CFG[f.species];
+          f.startle = Math.max(0, f.startle - dt * 0.72);
+          f.gulpTimer = Math.max(0, f.gulpTimer - dt);
+          f.breathPhase += dt * (f.startle > 0.2 ? 9.5 : 4.2);
+
+          // Occasional micro-bubble exhaled by fish
+          f.pearlCooldown -= dt;
+          if (f.pearlCooldown <= 0) {
+            f.pearlCooldown = rand(10, 26);
+            if (Math.random() < 0.55) {
+              const mx = f.x + Math.cos(f.heading) * f.length * 0.45;
+              const my = f.y + Math.sin(f.heading) * f.length * 0.45;
+              spawnBubble(mx, my, rand(1.0, 2.3), 0.78);
+            }
+          }
+
+          let ax = 0;
+          let ay = 0;
+
+          // 1) Look for nearest food
+          let targetFood = null;
+          let bestFoodDist = f.species === "cory" ? 280 : 360;
+          let bestFoodIdx = -1;
+          for (let i = 0; i < food.length; i++) {
+            const fd = food[i];
+            if (f.species === "cory" && fd.y < sandY(fd.x) - 160) continue;
+            const d = Math.hypot(fd.x - f.x, fd.y - f.y);
+            if (d < bestFoodDist) {
+              bestFoodDist = d;
+              targetFood = fd;
+              bestFoodIdx = i;
+            }
+          }
+
+          if (targetFood && f.startle < 0.35) {
+            const dx = targetFood.x - f.x;
+            const dy = targetFood.y - f.y;
+            const d = Math.max(1, Math.hypot(dx, dy));
+            const desiredSpeed = f.baseSpeed * 1.95;
+            ax += ((dx / d) * desiredSpeed - f.vx) * 3.8;
+            ay += ((dy / d) * desiredSpeed - f.vy) * 3.8;
+            // Track food with eye
+            f.eyeLook.x = lerp(f.eyeLook.x, (dx / d) * 0.9, dt * 8);
+            f.eyeLook.y = lerp(f.eyeLook.y, (dy / d) * 0.9, dt * 8);
+
+            // Eat!
+            if (d < f.length * 0.45 + targetFood.size + 4) {
+              const eaten = food[bestFoodIdx];
+              if (eaten.y < surfaceY(eaten.x) + 32) {
+                addRipple(eaten.x, surfaceY(eaten.x), 24, 0.48);
+              }
+              // Tiny crumb particles
+              for (let c = 0; c < 3; c++) {
+                sandPuffs.push({
+                  x: eaten.x,
+                  y: eaten.y,
+                  vx: rand(-22, 22),
+                  vy: rand(-14, 8),
+                  r: rand(1.1, 2.2),
+                  alpha: 0.7,
+                  life: 0.55,
+                  maxLife: 0.55,
+                  color: "#e6b87a"
+                });
+              }
+              food.splice(bestFoodIdx, 1);
+              f.gulpTimer = 0.28;
+            }
+          } else {
+            // 2) Natural species behavior
+            f.wanderTimer -= dt;
+            if (f.wanderTimer <= 0) {
+              f.wanderTimer = rand(1.2, 3.8);
+              f.wanderAngle += rand(-1.3, 1.3);
+              if (
+                (f.species === "angel" || f.species === "betta") &&
+                Math.random() < 0.24
+              ) {
+                f.pauseTimer = rand(0.7, 2.1);
+              }
+            }
+            if (f.pauseTimer > 0) {
+              f.pauseTimer -= dt;
+            }
+
+            // Schooling (Boids) for Neon Tetras & loose grouping for Guppies
+            if (f.species === "neon" || f.species === "guppy") {
+              const perception = f.species === "neon" ? 135 : 85;
+              const sepDist = f.species === "neon" ? 30 : 34;
+              let sepX = 0, sepY = 0, aliX = 0, aliY = 0, cohX = 0, cohY = 0, count = 0;
+              for (const other of fish) {
+                if (other === f || other.species !== f.species) continue;
+                const dx = other.x - f.x;
+                const dy = other.y - f.y;
+                const d = Math.hypot(dx, dy);
+                if (d > 0 && d < perception) {
+                  aliX += other.vx;
+                  aliY += other.vy;
+                  cohX += other.x;
+                  cohY += other.y;
+                  count++;
+                  if (d < sepDist) {
+                    const rep = (sepDist - d) / sepDist;
+                    sepX -= (dx / d) * rep;
+                    sepY -= (dy / d) * rep;
+                  }
+                }
+              }
+              if (count > 0) {
+                aliX /= count;
+                aliY /= count;
+                cohX = cohX / count - f.x;
+                cohY = cohY / count - f.y;
+                const wAli = f.species === "neon" ? 1.55 : 0.65;
+                const wCoh = f.species === "neon" ? 0.72 : 0.22;
+                const wSep = f.species === "neon" ? 115 : 85;
+                ax += (aliX - f.vx) * wAli + cohX * wCoh + sepX * wSep;
+                ay += (aliY - f.vy) * wAli + cohY * wCoh + sepY * wSep;
+              }
+            }
+
+            // Gentle separation from larger fish for small fish
+            if (f.species === "neon" || f.species === "guppy") {
+              for (const other of fish) {
+                if (other === f) continue;
+                if (other.species === "goldfish" || other.species === "angel" || other.species === "betta") {
+                  const dx = f.x - other.x;
+                  const dy = f.y - other.y;
+                  const d = Math.hypot(dx, dy);
+                  if (d > 0 && d < 66) {
+                    ax += (dx / d) * ((66 - d) / 66) * 95;
+                    ay += (dy / d) * ((66 - d) / 66) * 95;
+                  }
+                }
+              }
+            }
+
+            // Gentle wander force
+            const wanderSpeed = f.pauseTimer > 0 ? f.baseSpeed * 0.25 : f.baseSpeed;
+            ax += (Math.cos(f.wanderAngle) * wanderSpeed - f.vx) * 0.75;
+            ay += (Math.sin(f.wanderAngle) * wanderSpeed * 0.36 - f.vy) * 0.65;
+
+            // Corydoras bottom foraging & sand puffs
+            if (f.species === "cory") {
+              const targetY = sandY(f.x) - 10;
+              ay += (targetY - f.y) * 2.1;
+              f.forageTimer -= dt;
+              if (f.forageTimer <= 0 && Math.abs(f.y - targetY) < 18) {
+                f.forageTimer = rand(1.1, 3.0);
+                for (let k = 0; k < 4; k++) {
+                  sandPuffs.push({
+                    x: f.x + Math.cos(f.heading) * f.length * 0.48 + rand(-4, 4),
+                    y: sandY(f.x) - 2,
+                    vx: rand(-18, 18),
+                    vy: rand(-26, -8),
+                    r: rand(2.0, 4.2),
+                    alpha: 0.48,
+                    life: 0.95,
+                    maxLife: 0.95,
+                    color: rgb(curTheme.sandTop, 1)
+                  });
+                }
+              }
+            }
+
+            // Cursor curiosity (calm fish) / gentle shyness (neon school)
+            if (pointerFresh) {
+              const dx = pointer.x - f.x;
+              const dy = pointer.y - f.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 200 && d > 1) {
+                f.eyeLook.x = lerp(f.eyeLook.x, (dx / d) * 0.85, dt * 6);
+                f.eyeLook.y = lerp(f.eyeLook.y, (dy / d) * 0.85, dt * 6);
+                if (f.species === "neon" && d < 120) {
+                  // Slight playful scatter around finger
+                  const push = (120 - d) / 120;
+                  ax -= (dx / d) * push * 185;
+                  ay -= (dy / d) * push * 185;
+                  f.startle = Math.max(f.startle, push * 0.42);
+                } else if ((f.species === "angel" || f.species === "betta" || f.species === "goldfish") && d > 58) {
+                  // Gentle curious approach
+                  ax += (dx / d) * 28;
+                  ay += (dy / d) * 22;
+                }
+              } else {
+                f.eyeLook.x = lerp(f.eyeLook.x, 0, dt * 3);
+                f.eyeLook.y = lerp(f.eyeLook.y, 0, dt * 3);
+              }
+            }
+          }
+
+          // 3) Soft wall & surface/sand boundaries
+          const padX = Math.max(48, f.length * 1.15);
+          if (f.x < padX) ax += ((padX - f.x) / padX) * 210;
+          if (f.x > W - padX) ax -= ((f.x - (W - padX)) / padX) * 210;
+
+          const topLimit = surfaceY(f.x) + f.length * 0.45 + 18;
+          const botLimit = sandY(f.x) - (f.species === "cory" ? 7 : f.length * 0.35 + 24);
+          if (f.y < topLimit) ay += ((topLimit - f.y) / 48) * 210;
+          if (f.y > botLimit) ay -= ((f.y - botLimit) / 48) * 210;
+
+          // Preferred vertical depth band (gentle nudge)
+          if (!targetFood && f.species !== "cory") {
+            const bandTop = lerp(topLimit, botLimit, cfg.zone[0]);
+            const bandBot = lerp(topLimit, botLimit, cfg.zone[1]);
+            if (f.y < bandTop) ay += (bandTop - f.y) * 0.55;
+            if (f.y > bandBot) ay -= (f.y - bandBot) * 0.55;
+          }
+
+          // Gentle tank current drift
+          ax += Math.sin(simTime * 0.45 + f.y * 0.008) * currentStr * 12;
+
+          // Integrate velocity
+          f.vx += ax * dt;
+          f.vy += ay * dt;
+
+          // Keep fish moving naturally horizontal rather than vertically tumbling
+          f.vy *= f.species === "cory" ? 0.96 : 0.985;
+
+          const spd = Math.hypot(f.vx, f.vy);
+          const maxSpd = cfg.maxSpeed * (f.startle > 0.2 ? 1.45 : 1.0);
+          const minSpd = f.pauseTimer > 0 ? 5 : f.baseSpeed * 0.45;
+          if (spd > maxSpd) {
+            f.vx = (f.vx / spd) * maxSpd;
+            f.vy = (f.vy / spd) * maxSpd;
+          } else if (spd < minSpd && spd > 0.01) {
+            f.vx = (f.vx / spd) * minSpd;
+            f.vy = (f.vy / spd) * minSpd;
+          }
+
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+
+          // Hard clamp inside glass
+          f.x = clamp(f.x, 22, W - 22);
+          f.y = clamp(f.y, surfaceY(f.x) + 14, sandY(f.x) - 6);
+
+          // Smooth heading & body curvature (bend)
+          const targetHeading = Math.atan2(f.vy, f.vx);
+          const diff = smoothAngleDiff(targetHeading, f.heading);
+          f.heading += diff * clamp(dt * cfg.turnRate, 0, 1);
+          f.bend = lerp(f.bend, clamp(diff * 0.95, -0.58, 0.58), clamp(dt * 8, 0, 1));
+
+          // Tail undulation phase accelerates with speed
+          const actualSpd = Math.hypot(f.vx, f.vy);
+          const spdFactor = clamp(actualSpd / f.baseSpeed, 0.55, 2.35);
+          f.phase += dt * cfg.tailFreq * spdFactor;
+
+          // Swimming fish gently push nearby plants!
+          for (const p of plants) {
+            const px = p.xNorm * W;
+            if (Math.abs(f.x - px) < 52) {
+              const py = sandY(px) - H * p.heightRatio * 0.55;
+              if (Math.abs(f.y - py) < H * p.heightRatio * 0.65) {
+                p.pushVel += (f.vx / 260) * dt * 2.8;
+              }
+            }
+          }
+        }
+      }
+
+      function updateShrimpsAndSnails(dt) {
+        for (const s of shrimps) {
+          s.phase += dt * (s.flick > 0 ? 18 : 6.5);
+          if (s.flick > 0) {
+            s.flick -= dt;
+            s.x += s.dir * 135 * dt;
+            s.y -= Math.sin(s.flick * Math.PI * 1.5) * 60 * dt;
+            s.y = Math.min(s.y, sandY(s.x) - 4);
+          } else {
+            s.restTimer -= dt;
+            if (s.restTimer <= 0) {
+              s.restTimer = rand(1.4, 4.2);
+              if (Math.random() < 0.35) s.dir *= -1;
+            }
+            const walking = s.restTimer > 0.7;
+            if (walking) {
+              s.x += s.dir * s.speed * dt;
+            }
+            const targetY = sandY(s.x) - 4;
+            s.y = lerp(s.y, targetY, clamp(dt * 6, 0, 1));
+          }
+          if (s.x < 34) { s.x = 34; s.dir = 1; }
+          if (s.x > W - 34) { s.x = W - 34; s.dir = -1; }
+        }
+
+        for (const sn of snails) {
+          sn.phase += dt * 1.4;
+          sn.x += sn.dir * sn.speed * dt;
+          sn.y = sandY(sn.x) - 5;
+          if (sn.x < 42) { sn.x = 42; sn.dir = 1; }
+          if (sn.x > W - 42) { sn.x = W - 42; sn.dir = -1; }
+        }
+      }
+
+      // ============ RENDERING ============
+      function drawWaterBackground() {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, rgb(curTheme.waterTop));
+        g.addColorStop(0.54, rgb(curTheme.waterMid));
+        g.addColorStop(1, rgb(curTheme.waterDeep));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft glowing sunlit window near top center
+        const sunGrad = ctx.createRadialGradient(
+          W * 0.5,
+          H * 0.02,
+          20,
+          W * 0.5,
+          H * 0.14,
+          Math.max(W, H) * 0.65
+        );
+        sunGrad.addColorStop(0, rgb(curTheme.surfaceGlow, curTheme.rayAlpha * 2.2));
+        sunGrad.addColorStop(0.42, rgb(curTheme.rayColor, curTheme.rayAlpha * 0.6));
+        sunGrad.addColorStop(1, rgb(curTheme.waterMid, 0));
+        ctx.fillStyle = sunGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawGodRays() {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const currentShift = Math.sin(simTime * 0.25) * 0.04;
+        for (const r of godRays) {
+          const sway = Math.sin(simTime * r.speed + r.phase) * r.sway + currentShift;
+          const xTop = (r.xNorm + sway) * W;
+          const topW = r.width * W * 0.48;
+          const botW = r.width * W * 1.48;
+          const slant = (r.xNorm - 0.5) * W * 0.26 + Math.sin(simTime * 0.3 + r.phase) * 40;
+          const sy = surfaceY(xTop);
+
+          const pulse = 0.72 + 0.28 * Math.sin(simTime * r.speed * 1.6 + r.phase);
+          const alpha = curTheme.rayAlpha * r.alpha * pulse;
+
+          const grad = ctx.createLinearGradient(xTop, sy, xTop + slant, H * 0.9);
+          grad.addColorStop(0, rgb(curTheme.rayColor, alpha * 1.35));
+          grad.addColorStop(0.55, rgb(curTheme.rayColor, alpha * 0.42));
+          grad.addColorStop(1, rgb(curTheme.rayColor, 0));
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(xTop - topW, sy);
+          ctx.lineTo(xTop + topW, sy);
+          ctx.lineTo(xTop + slant + botW, H * 0.94);
+          ctx.lineTo(xTop + slant - botW, H * 0.94);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawRocks(layer) {
+        for (const r of rocks) {
+          if (r.layer !== layer) continue;
+          const cx = r.xn * W;
+          const rx = r.rx * W;
+          const ry = r.ry * H;
+          const cy = sandY(cx) + r.yOff * H - ry * 0.28;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.beginPath();
+          for (let i = 0; i < r.pts.length; i++) {
+            const p = r.pts[i];
+            const px = Math.cos(p.a) * rx * p.n;
+            const py = Math.sin(p.a) * ry * p.n;
+            if (i === 0) ctx.moveTo(px, py);
+            else {
+              const prev = r.pts[i - 1];
+              const ppx = Math.cos(prev.a) * rx * prev.n;
+              const ppy = Math.sin(prev.a) * ry * prev.n;
+              ctx.quadraticCurveTo(ppx, ppy, (ppx + px) * 0.5, (ppy + py) * 0.5);
+            }
+          }
+          ctx.closePath();
+
+          // Rock shading gradient
+          const grad = ctx.createLinearGradient(-rx * 0.2, -ry, rx * 0.2, ry);
+          grad.addColorStop(0, rgb(curTheme.rockLight));
+          grad.addColorStop(0.55, rgb(lerpColor(curTheme.rockLight, curTheme.rockDark, 0.55)));
+          grad.addColorStop(1, rgb(curTheme.rockDark));
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Subtle texture facet lines clipped inside rock
+          ctx.save();
+          ctx.clip();
+          ctx.strokeStyle = "rgba(0,0,0,0.22)";
+          ctx.lineWidth = 1.5;
+          for (let k = 0; k < 3; k++) {
+            ctx.beginPath();
+            ctx.moveTo(-rx * 0.8, -ry * 0.25 + k * ry * 0.34);
+            ctx.quadraticCurveTo(
+              rx * 0.1,
+              -ry * 0.4 + k * ry * 0.28 + Math.sin(r.seed + k) * 14,
+              rx * 0.85,
+              -ry * 0.1 + k * ry * 0.34
+            );
+            ctx.stroke();
+          }
+          // Rim caustic highlight on top edge of stone
+          ctx.fillStyle = rgb(curTheme.causticColor, curTheme.causticAlpha * 0.52);
+          ctx.beginPath();
+          ctx.ellipse(
+            Math.sin(simTime * 1.1 + r.seed) * rx * 0.18,
+            -ry * 0.72,
+            rx * 0.72,
+            ry * 0.24,
+            -0.08,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+
+          // Soft moss cap
+          if (r.moss) {
+            const mossAlpha = targetThemeKey === "night" ? 0.42 : 0.78;
+            ctx.fillStyle = `rgba(54, 128, 72, ${mossAlpha})`;
+            ctx.beginPath();
+            ctx.ellipse(-rx * 0.12, -ry * 0.74, rx * 0.56, ry * 0.24, -0.05, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(98, 178, 92, ${mossAlpha * 0.7})`;
+            ctx.beginPath();
+            ctx.ellipse(-rx * 0.2, -ry * 0.8, rx * 0.32, ry * 0.14, -0.08, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          ctx.restore();
+        }
+      }
+
+      function drawDriftwood() {
+        const baseX = W * 0.22;
+        const baseY = sandY(baseX) + 8;
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Main sweeping branch curving toward center
+        const drawBranch = (pts, wStart, wEnd, col1, col2) => {
+          const steps = 18;
+          for (let i = 0; i < steps; i++) {
+            const t = i / steps;
+            const t2 = (i + 1) / steps;
+            const p1 = evalCubic(pts, t);
+            const p2 = evalCubic(pts, t2);
+            const w = lerp(wStart, wEnd, t);
+            const g = ctx.createLinearGradient(p1.x, p1.y - w * 0.5, p1.x, p1.y + w * 0.5);
+            g.addColorStop(0, col1);
+            g.addColorStop(1, col2);
+            ctx.strokeStyle = g;
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+        };
+
+        const evalCubic = (p, t) => {
+          const it = 1 - t;
+          return {
+            x: it * it * it * p[0].x + 3 * it * it * t * p[1].x + 3 * it * t * t * p[2].x + t * t * t * p[3].x,
+            y: it * it * it * p[0].y + 3 * it * it * t * p[1].y + 3 * it * t * t * p[2].y + t * t * t * p[3].y
+          };
+        };
+
+        const light = rgb(curTheme.woodLight);
+        const dark = rgb(curTheme.woodDark);
+
+        // Rear fork
+        drawBranch(
+          [
+            { x: W * 0.28, y: baseY - H * 0.14 },
+            { x: W * 0.36, y: baseY - H * 0.26 },
+            { x: W * 0.42, y: baseY - H * 0.32 },
+            { x: W * 0.48, y: baseY - H * 0.34 }
+          ],
+          Math.max(12, W * 0.017),
+          Math.max(3, W * 0.004),
+          light,
+          dark
+        );
+
+        // Main trunk
+        drawBranch(
+          [
+            { x: W * 0.14, y: baseY + 6 },
+            { x: W * 0.26, y: baseY - H * 0.12 },
+            { x: W * 0.37, y: baseY - H * 0.19 },
+            { x: W * 0.56, y: baseY - H * 0.23 }
+          ],
+          Math.max(22, W * 0.032),
+          Math.max(4, W * 0.006),
+          light,
+          dark
+        );
+
+        // Root leg
+        drawBranch(
+          [
+            { x: W * 0.24, y: baseY - H * 0.08 },
+            { x: W * 0.28, y: baseY - H * 0.04 },
+            { x: W * 0.34, y: baseY - 2 },
+            { x: W * 0.40, y: sandY(W * 0.40) + 10 }
+          ],
+          Math.max(12, W * 0.017),
+          Math.max(4, W * 0.005),
+          light,
+          dark
+        );
+
+        // Moss tufts clinging to driftwood top
+        const mossPts = [
+          { x: W * 0.28, y: baseY - H * 0.135, r: 16 },
+          { x: W * 0.34, y: baseY - H * 0.175, r: 13 },
+          { x: W * 0.40, y: baseY - H * 0.205, r: 10 },
+          { x: W * 0.39, y: baseY - H * 0.295, r: 9 }
+        ];
+        for (const m of mossPts) {
+          ctx.fillStyle = targetThemeKey === "night" ? "rgba(42,102,68,0.58)" : "rgba(66,148,74,0.82)";
+          ctx.beginPath();
+          ctx.ellipse(m.x, m.y, m.r * 1.4, m.r * 0.62, -0.22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawPlant(p) {
+        const baseX = p.xNorm * W;
+        const isFront = !p.isBg && p.depth >= 0.62;
+        const baseY = sandY(baseX) + (isFront ? 5 : 9);
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        const baseLen = H * p.heightRatio;
+        const swayAmp = (10 + currentStr * 18) * (p.isBg ? 0.65 : 1.0);
+        const breeze = currentStr * 20;
+
+        if (isFront) {
+          ctx.save();
+          ctx.fillStyle = "rgba(0, 12, 18, 0.24)";
+          ctx.beginPath();
+          ctx.ellipse(baseX, baseY + 1, p.width * 0.95 + 6, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const b of p.blades) {
+          const len = baseLen * b.lenScale;
+          const segs = p.segs;
+          const pts = [];
+          let cx = baseX;
+          let cy = baseY;
+          pts.push({ x: cx, y: cy });
+
+          for (let s = 1; s <= segs; s++) {
+            const t = s / segs;
+            const wave =
+              Math.sin(simTime * p.freq + p.phase + b.phase + t * 2.5) * swayAmp * t * t +
+              breeze * t * t +
+              p.push * 68 * t * t;
+            const spread = Math.sin(b.angleOffset) * len * t * 0.55;
+            cx = baseX + spread + wave;
+            cy = baseY - Math.cos(b.angleOffset * 0.6) * len * t;
+            pts.push({ x: cx, y: cy });
+          }
+
+          if (p.type === "vallis") {
+            drawVallisBlade(pts, p, b);
+          } else if (p.type === "cabomba") {
+            drawCabombaStem(pts, p);
+          } else if (p.type === "rotala") {
+            drawRotalaStem(pts, p);
+          } else {
+            drawBroadLeaf(pts, p, b);
+          }
+        }
+      }
+
+      function drawVallisBlade(pts, p, b) {
+        const w0 = p.width * b.widthScale;
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const t = i / (pts.length - 1);
+          const halfW = w0 * 0.5 * (1 - Math.pow(t, 1.55) * 0.92);
+          if (i === 0) ctx.moveTo(pts[i].x - halfW, pts[i].y);
+          else ctx.lineTo(pts[i].x - halfW, pts[i].y);
+        }
+        for (let i = pts.length - 1; i >= 0; i--) {
+          const t = i / (pts.length - 1);
+          const halfW = w0 * 0.5 * (1 - Math.pow(t, 1.55) * 0.92);
+          ctx.lineTo(pts[i].x + halfW, pts[i].y);
+        }
+        ctx.closePath();
+
+        const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+        const alpha = p.isBg ? 0.52 : 0.86;
+        const nightDim = targetThemeKey === "night" ? -12 : targetThemeKey === "sunset" ? -4 : 0;
+        g.addColorStop(0, `hsla(${p.hue}, ${p.sat}%, ${clamp(p.light - 12 + nightDim, 6, 65)}%, ${alpha})`);
+        g.addColorStop(0.65, `hsla(${p.hue}, ${p.sat}%, ${clamp(p.light + nightDim, 8, 70)}%, ${alpha})`);
+        g.addColorStop(1, `hsla(${p.hue - 8}, ${p.sat + 8}%, ${clamp(p.light + 12 + nightDim, 10, 75)}%, ${alpha * 0.85})`);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBroadLeaf(pts, p, b) {
+        const tip = pts[pts.length - 1];
+        const mid = pts[Math.floor(pts.length * 0.52)];
+        const base = pts[0];
+        const ang = Math.atan2(tip.y - base.y, tip.x - base.x);
+        const w = p.width * b.widthScale;
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(base.x, base.y);
+        ctx.bezierCurveTo(
+          mid.x + nx * w * 0.95,
+          mid.y + ny * w * 0.95,
+          tip.x + nx * w * 0.45,
+          tip.y + ny * w * 0.45,
+          tip.x,
+          tip.y
+        );
+        ctx.bezierCurveTo(
+          tip.x - nx * w * 0.45,
+          tip.y - ny * w * 0.45,
+          mid.x - nx * w * 0.95,
+          mid.y - ny * w * 0.95,
+          base.x,
+          base.y
+        );
+        ctx.closePath();
+
+        const nightDim = targetThemeKey === "night" ? -12 : -1;
+        const g = ctx.createLinearGradient(base.x, base.y, tip.x, tip.y);
+        g.addColorStop(0, `hsla(${p.hue}, ${p.sat}%, ${clamp(p.light - 14 + nightDim, 6, 65)}%, 0.94)`);
+        g.addColorStop(0.65, `hsla(${p.hue}, ${p.sat + 6}%, ${clamp(p.light + 2 + nightDim, 8, 70)}%, 0.92)`);
+        g.addColorStop(1, `hsla(${p.hue - 10}, ${p.sat + 10}%, ${clamp(p.light + 12 + nightDim, 10, 75)}%, 0.88)`);
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        // Central vein highlight
+        ctx.strokeStyle = `hsla(${p.hue - 8}, 60%, ${clamp(p.light + 18 + nightDim, 14, 80)}%, 0.32)`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(base.x, base.y);
+        ctx.quadraticCurveTo(mid.x, mid.y, tip.x, tip.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCabombaStem(pts, p) {
+        const nightDim = targetThemeKey === "night" ? -12 : 0;
+        ctx.save();
+        ctx.strokeStyle = `hsla(${p.hue}, ${p.sat}%, ${clamp(p.light - 6 + nightDim, 8, 60)}%, 0.9)`;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+
+        // Feathery fan leaflets at each node
+        for (let i = 1; i < pts.length; i++) {
+          const t = i / (pts.length - 1);
+          const pt = pts[i];
+          const prev = pts[i - 1];
+          const ang = Math.atan2(pt.y - prev.y, pt.x - prev.x);
+          const fanLen = lerp(16, 26, Math.sin(t * Math.PI * 0.85)) * (p.isBg ? 0.8 : 1);
+          const light = clamp(p.light + t * 14 + nightDim, 10, 74);
+          ctx.strokeStyle = `hsla(${p.hue - t * 6}, ${p.sat + 8}%, ${light}%, 0.78)`;
+          ctx.lineWidth = 1.7;
+          for (const side of [-1, 1]) {
+            for (const spread of [0.45, 0.85, 1.2]) {
+              const a = ang + side * spread;
+              ctx.beginPath();
+              ctx.moveTo(pt.x, pt.y);
+              ctx.lineTo(pt.x + Math.cos(a) * fanLen, pt.y + Math.sin(a) * fanLen);
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawRotalaStem(pts, p) {
+        const nightDim = targetThemeKey === "night" ? -12 : 0;
+        ctx.save();
+        ctx.strokeStyle = `hsla(${p.hue}, ${p.sat}%, ${clamp(p.light - 4 + nightDim, 10, 62)}%, 0.92)`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+
+        // Paired teardrop leaves warming to vivid coral-red near the light
+        for (let i = 1; i < pts.length; i++) {
+          const t = i / (pts.length - 1);
+          const pt = pts[i];
+          const prev = pts[i - 1];
+          const ang = Math.atan2(pt.y - prev.y, pt.x - prev.x);
+          const leafR = lerp(8, 12.5, Math.sin(t * Math.PI * 0.88));
+          const hue = (p.hue + (t < 0.35 ? 25 : 0)) % 360;
+          const light = clamp(p.light + 6 + t * 14 + nightDim, 14, 72);
+          ctx.fillStyle = `hsla(${hue}, ${p.sat + 10}%, ${light}%, 0.88)`;
+          for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(ang + side * 0.95);
+            ctx.beginPath();
+            ctx.ellipse(leafR * 0.72, 0, leafR, leafR * 0.44, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawSubstrate() {
+        // Back sand slope
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 20; x += 20) {
+          ctx.lineTo(x, sandY(x));
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+
+        const g = ctx.createLinearGradient(0, H * 0.81, 0, H);
+        g.addColorStop(0, rgb(curTheme.sandTop));
+        g.addColorStop(0.45, rgb(curTheme.sandMid));
+        g.addColorStop(1, rgb(curTheme.sandBot));
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        // Clipped shimmering caustic ribbons on the sand bed!
+        ctx.save();
+        ctx.clip();
+        ctx.globalCompositeOperation = "screen";
+        const cCount = Math.ceil(W / 90) + 2;
+        for (let i = -1; i < cCount; i++) {
+          const cx = i * 95 + Math.sin(simTime * 0.85 + i * 1.4) * 32;
+          const cy = sandY(cx) + 18 + Math.cos(simTime * 1.1 + i * 2.1) * 8;
+          const rx = 44 + Math.sin(simTime * 1.4 + i) * 14;
+          const ry = 8 + Math.cos(simTime * 1.3 + i * 1.7) * 3;
+          const a = curTheme.causticAlpha * (0.6 + 0.4 * Math.sin(simTime * 1.7 + i * 1.9));
+          ctx.fillStyle = rgb(curTheme.causticColor, a);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, -0.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Second softer caustic net band
+          ctx.fillStyle = rgb(curTheme.causticColor, a * 0.48);
+          ctx.beginPath();
+          ctx.ellipse(cx + 42, cy + 28, rx * 0.8, ry * 1.2, 0.06, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Pebbles & shells scattered across substrate
+        for (const p of pebbles) {
+          const px = p.xNorm * W;
+          const py = sandY(px) + p.yOff;
+          if (py > H + 10) continue;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(p.rot);
+          if (p.kind === "shell") {
+            ctx.fillStyle = rgb(lerpColor(curTheme.sandTop, [245, 236, 220], 0.65), 0.85);
+            ctx.beginPath();
+            ctx.arc(0, 0, p.rx * 0.85, Math.PI, 0);
+            ctx.lineTo(0, p.ry * 0.65);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            const baseCol = curTheme.sandMid.map((v) => clamp(v + p.tone, 18, 220));
+            ctx.fillStyle = rgb(baseCol, 0.88);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // tiny top highlight
+            ctx.fillStyle = `rgba(255,255,255,${targetThemeKey === "night" ? 0.06 : 0.16})`;
+            ctx.beginPath();
+            ctx.ellipse(-p.rx * 0.2, -p.ry * 0.3, p.rx * 0.45, p.ry * 0.28, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Subtle air stone mounds
+        for (const st of getAirStones()) {
+          ctx.fillStyle = rgb(curTheme.rockDark, 0.85);
+          ctx.beginPath();
+          ctx.ellipse(st.x, st.y + 4, 22, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // Draw articulated curved fish with organic body silhouette & clipped patterns!
+      function drawFish(f) {
+        const L = f.length;
+        const cfg = SPECIES_CFG[f.species];
+        const H_BODY = L * cfg.heightRatio;
+        const facingLeft = Math.cos(f.heading) < 0;
+
+        // Soft ambient shadow cast onto lower water / sand when swimming near bottom
+        const distToSand = sandY(f.x) - f.y;
+        if (distToSand < 88 && distToSand > -4) {
+          const shA = clamp(1 - distToSand / 88, 0, 1) * 0.25;
+          ctx.save();
+          ctx.fillStyle = `rgba(0,0,0,${shA})`;
+          ctx.beginPath();
+          ctx.ellipse(f.x, sandY(f.x) + 3, L * 0.42, Math.max(3, L * 0.085), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        // Rotate modestly with tilt while keeping fish upright (flip X cleanly when heading left!)
+        const pitch = Math.atan2(f.vy, Math.max(24, Math.abs(f.vx))) * 0.68;
+        if (facingLeft) {
+          ctx.scale(-1, 1);
+          ctx.rotate(pitch);
+        } else {
+          ctx.rotate(pitch);
+        }
+
+        // Spine sway offset function: u=0 is snout (x=+L*0.48), u=1 is tail peduncle (x=-L*0.48)
+        const swayAmp =
+          f.species === "neon"
+            ? L * 0.085
+            : f.species === "goldfish"
+            ? L * 0.1
+            : f.species === "angel"
+            ? L * 0.06
+            : f.species === "betta"
+            ? L * 0.095
+            : L * 0.085;
+        const bendDir = facingLeft ? -f.bend : f.bend;
+        const spineY = (u) =>
+          Math.sin(f.phase - u * 3.6) * swayAmp * (u * u * 1.15) +
+          bendDir * L * 0.22 * (u * u);
+
+        // Tail joint position & angle
+        const tailBaseX = -L * 0.48;
+        const tailBaseY = spineY(1);
+        const tailPrevY = spineY(0.84);
+        const tailAng = Math.atan2(tailBaseY - tailPrevY, -L * 0.16);
+        const tailWag = Math.sin(f.phase - 3.9) * 0.34;
+
+        // Body thickness profile (top, bottom)
+        const bodyProfile = (u) => {
+          if (f.species === "angel") {
+            const top = Math.sin(Math.pow(u, 0.72) * Math.PI) * H_BODY * 0.56;
+            const bot = Math.sin(Math.pow(u, 0.76) * Math.PI) * H_BODY * 0.54;
+            return [top, bot];
+          }
+          if (f.species === "goldfish") {
+            const top = Math.sin(Math.pow(u, 0.65) * Math.PI) * H_BODY * 0.58;
+            const bot = Math.sin(Math.pow(u, 0.62) * Math.PI) * H_BODY * 0.66;
+            return [top, bot];
+          }
+          if (f.species === "cory") {
+            const top = Math.sin(Math.pow(u, 0.68) * Math.PI) * H_BODY * 0.68;
+            const bot = Math.sin(Math.pow(u, 0.85) * Math.PI) * H_BODY * 0.28;
+            return [top, bot];
+          }
+          const top = Math.sin(Math.pow(u, 0.72) * Math.PI) * H_BODY * 0.52;
+          const bot = Math.sin(Math.pow(u, 0.74) * Math.PI) * H_BODY * 0.50;
+          return [top, bot];
+        };
+
+        // 1) Draw flowing rear fins (Tail, Dorsal, Anal) behind body
+        drawFishRearFins(f, L, H_BODY, spineY, tailBaseX, tailBaseY, tailWag);
+
+        // 2) Build closed curved body path
+        const segs = 12;
+        const buildBodyPath = () => {
+          ctx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            const x = lerp(L * 0.48, -L * 0.48, u);
+            const [top] = bodyProfile(u);
+            const y = spineY(u) - top;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          for (let i = segs; i >= 0; i--) {
+            const u = i / segs;
+            const x = lerp(L * 0.48, -L * 0.48, u);
+            const [, bot] = bodyProfile(u);
+            const y = spineY(u) + bot;
+            ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+        };
+
+        // Fill body base + clipped species markings
+        ctx.save();
+        buildBodyPath();
+        drawFishBodyFillAndMarkings(f, L, H_BODY, spineY);
+        ctx.restore();
+
+        // Wet specular top sheen + shimmering caustic band
+        ctx.save();
+        buildBodyPath();
+        ctx.clip();
+        const sheen = ctx.createLinearGradient(0, -H_BODY * 0.65, 0, H_BODY * 0.2);
+        sheen.addColorStop(0, `rgba(255,255,255,${targetThemeKey === "night" ? 0.16 : 0.34})`);
+        sheen.addColorStop(0.5, "rgba(255,255,255,0.06)");
+        sheen.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = sheen;
+        ctx.fillRect(-L * 0.55, -H_BODY * 0.7, L * 1.1, H_BODY * 0.9);
+        if (f.species === "goldfish" || f.species === "angel" || f.species === "betta") {
+          const cxShift = Math.sin(simTime * 2.2 + f.x * 0.02 + f.y * 0.015) * L * 0.28;
+          ctx.fillStyle = rgb(curTheme.causticColor, curTheme.causticAlpha * 0.75);
+          ctx.beginPath();
+          ctx.ellipse(cxShift, -H_BODY * 0.24, L * 0.16, H_BODY * 0.28, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Subtle gill plate breathing arc
+        const breath = 0.5 + 0.5 * Math.sin(f.breathPhase);
+        const gx = L * 0.22 - breath * 1.1;
+        const gy = spineY(0.24);
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = Math.max(0.9, L * 0.025);
+        ctx.beginPath();
+        ctx.arc(gx + L * 0.06, gy, H_BODY * 0.28, Math.PI * 0.72, Math.PI * 1.28);
+        ctx.stroke();
+
+        // Fluttering translucent pectoral fin
+        const pecFlutter = Math.sin(f.phase * 1.35) * 0.38;
+        ctx.save();
+        ctx.translate(L * 0.16, spineY(0.28) + H_BODY * 0.15);
+        ctx.rotate(-0.45 + pecFlutter);
+        ctx.fillStyle =
+          f.species === "betta"
+            ? f.palette.fin1 + "99"
+            : f.species === "goldfish"
+            ? "rgba(255,220,165,0.58)"
+            : f.species === "neon"
+            ? "rgba(185,235,255,0.45)"
+            : "rgba(240,248,255,0.42)";
+        ctx.beginPath();
+        ctx.ellipse(-L * 0.09, 0, L * 0.12, H_BODY * 0.12, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Barbels (усики) for Corydoras catfish
+        if (f.species === "cory") {
+          ctx.strokeStyle = "rgba(210,192,168,0.85)";
+          ctx.lineWidth = 1.1;
+          for (const off of [-2.2, 1.8]) {
+            ctx.beginPath();
+            ctx.moveTo(L * 0.45, spineY(0.03) + H_BODY * 0.12);
+            ctx.quadraticCurveTo(
+              L * 0.56,
+              H_BODY * 0.28 + Math.sin(f.phase * 0.8 + off) * 3,
+              L * 0.61,
+              H_BODY * 0.36 + off
+            );
+            ctx.stroke();
+          }
+        }
+
+        // Cute gulp mouth when eating
+        if (f.gulpTimer > 0) {
+          ctx.fillStyle = "rgba(25,18,18,0.65)";
+          ctx.beginPath();
+          ctx.arc(L * 0.47, spineY(0) + (f.species === "cory" ? 2 : 0), L * 0.045, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Expressive eye with subtle iris & tracking pupil
+        const ex = L * 0.32;
+        const ey = spineY(0.14) - (f.species === "cory" ? H_BODY * 0.2 : H_BODY * 0.1);
+        const er = Math.max(2.0, L * (f.species === "neon" ? 0.072 : f.species === "goldfish" ? 0.056 : 0.052));
+        ctx.fillStyle = f.species === "neon" ? "#66f2ff" : f.species === "angel" ? "#f5c26b" : "#f6f8fa";
+        ctx.beginPath();
+        ctx.arc(ex, ey, er, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#08121e";
+        ctx.beginPath();
+        ctx.arc(
+          ex + (facingLeft ? -f.eyeLook.x : f.eyeLook.x) * er * 0.28,
+          ey + f.eyeLook.y * er * 0.28,
+          er * 0.56,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.beginPath();
+        ctx.arc(ex - er * 0.22, ey - er * 0.22, er * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawFishRearFins(f, L, H_BODY, spineY, tx, ty, wag) {
+        const wave = Math.sin(f.phase - 4.4);
+        if (f.species === "neon") {
+          ctx.fillStyle = "rgba(170, 232, 255, 0.45)";
+          ctx.beginPath();
+          ctx.moveTo(tx + 2, ty);
+          ctx.lineTo(tx - L * 0.25, ty - H_BODY * 0.52 + wave * 3);
+          ctx.lineTo(tx - L * 0.15, ty + wave * 1.5);
+          ctx.lineTo(tx - L * 0.25, ty + H_BODY * 0.52 + wave * 3);
+          ctx.closePath();
+          ctx.fill();
+          // Tiny dorsal
+          ctx.fillStyle = "rgba(140, 230, 255, 0.42)";
+          ctx.beginPath();
+          ctx.moveTo(L * 0.04, spineY(0.45) - H_BODY * 0.45);
+          ctx.lineTo(-L * 0.14, spineY(0.6) - H_BODY * 0.92);
+          ctx.lineTo(-L * 0.18, spineY(0.65) - H_BODY * 0.36);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+
+        if (f.species === "guppy") {
+          const g = ctx.createLinearGradient(tx, ty, tx - L * 0.5, ty);
+          g.addColorStop(0, f.palette.tail1 + "cc");
+          g.addColorStop(1, f.palette.tail2 + "aa");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(tx + 2, ty);
+          ctx.quadraticCurveTo(tx - L * 0.22, ty - H_BODY * 0.95 + wave * 4, tx - L * 0.48, ty - H_BODY * 0.72 + wave * 6);
+          ctx.quadraticCurveTo(tx - L * 0.42, ty + wave * 5, tx - L * 0.48, ty + H_BODY * 0.75 + wave * 6);
+          ctx.quadraticCurveTo(tx - L * 0.22, ty + H_BODY * 0.95 + wave * 4, tx + 2, ty);
+          ctx.fill();
+          return;
+        }
+
+        if (f.species === "goldfish") {
+          // Double silk veiltail fins!
+          ctx.save();
+          ctx.fillStyle = f.palette.fin;
+          for (const spread of [-0.14, 0.12]) {
+            ctx.beginPath();
+            ctx.moveTo(tx + 3, ty);
+            ctx.bezierCurveTo(
+              tx - L * 0.22,
+              ty - H_BODY * (0.45 - spread) + wave * 6,
+              tx - L * 0.42,
+              ty - H_BODY * (0.72 - spread) + wave * 11,
+              tx - L * 0.58,
+              ty - H_BODY * (0.58 - spread) + wave * 14
+            );
+            ctx.quadraticCurveTo(
+              tx - L * 0.36,
+              ty + wave * 8,
+              tx - L * 0.56,
+              ty + H_BODY * (0.64 + spread) + wave * 14
+            );
+            ctx.bezierCurveTo(
+              tx - L * 0.38,
+              ty + H_BODY * (0.62 + spread) + wave * 9,
+              tx - L * 0.2,
+              ty + H_BODY * 0.3 + wave * 5,
+              tx + 3,
+              ty
+            );
+            ctx.fill();
+          }
+          // Dorsal silk fin
+          ctx.beginPath();
+          ctx.moveTo(L * 0.12, spineY(0.35) - H_BODY * 0.48);
+          ctx.quadraticCurveTo(-L * 0.06, spineY(0.55) - H_BODY * 0.96 + wave * 3, -L * 0.26, spineY(0.75) - H_BODY * 0.62 + wave * 4);
+          ctx.lineTo(-L * 0.26, spineY(0.72) - H_BODY * 0.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        if (f.species === "angel") {
+          const finCol = "rgba(218, 228, 236, 0.52)";
+          ctx.fillStyle = finCol;
+          // Long majestic top filament fin
+          ctx.beginPath();
+          ctx.moveTo(L * 0.08, spineY(0.42) - H_BODY * 0.48);
+          ctx.bezierCurveTo(
+            -L * 0.08, -H_BODY * 0.95 + wave * 3,
+            -L * 0.35, -H_BODY * 1.15 + wave * 6,
+            -L * 0.58, -H_BODY * 1.02 + wave * 8
+          );
+          ctx.quadraticCurveTo(-L * 0.26, -H_BODY * 0.48, -L * 0.38, spineY(0.85) - H_BODY * 0.18);
+          ctx.closePath();
+          ctx.fill();
+
+          // Long majestic bottom filament fin
+          ctx.beginPath();
+          ctx.moveTo(L * 0.05, spineY(0.45) + H_BODY * 0.46);
+          ctx.bezierCurveTo(
+            -L * 0.1, H_BODY * 0.92 + wave * 3,
+            -L * 0.34, H_BODY * 1.16 + wave * 6,
+            -L * 0.56, H_BODY * 1.04 + wave * 8
+          );
+          ctx.quadraticCurveTo(-L * 0.25, H_BODY * 0.44, -L * 0.38, spineY(0.85) + H_BODY * 0.16);
+          ctx.closePath();
+          ctx.fill();
+
+          // Delicate caudal fan
+          ctx.beginPath();
+          ctx.moveTo(tx + 3, ty);
+          ctx.lineTo(tx - L * 0.34, ty - H_BODY * 0.28 + wave * 4);
+          ctx.quadraticCurveTo(tx - L * 0.26, ty + wave * 3, tx - L * 0.34, ty + H_BODY * 0.28 + wave * 4);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+
+        if (f.species === "betta") {
+          // Extravagant flowing silk Betta halfmoon fins!
+          const gTail = ctx.createRadialGradient(tx, ty, 4, tx - L * 0.26, ty, L * 0.62);
+          gTail.addColorStop(0, f.palette.fin1 + "e6");
+          gTail.addColorStop(0.65, f.palette.fin2 + "cc");
+          gTail.addColorStop(1, f.palette.accent + "88");
+          ctx.fillStyle = gTail;
+
+          ctx.beginPath();
+          ctx.moveTo(tx + 4, ty);
+          ctx.bezierCurveTo(
+            tx - L * 0.16, ty - H_BODY * 1.35 + wave * 6,
+            tx - L * 0.56, ty - H_BODY * 1.48 + wave * 12,
+            tx - L * 0.62, ty - H_BODY * 0.45 + wave * 14
+          );
+          ctx.bezierCurveTo(
+            tx - L * 0.66, ty + wave * 12,
+            tx - L * 0.62, ty + H_BODY * 0.48 + wave * 14,
+            tx - L * 0.56, ty + H_BODY * 1.48 + wave * 12
+          );
+          ctx.bezierCurveTo(
+            tx - L * 0.16, ty + H_BODY * 1.35 + wave * 6,
+            tx + 4, ty,
+            tx + 4, ty
+          );
+          ctx.fill();
+
+          // Flowing dorsal & anal curtains
+          ctx.fillStyle = f.palette.fin1 + "cc";
+          ctx.beginPath();
+          ctx.moveTo(L * 0.12, spineY(0.35) - H_BODY * 0.42);
+          ctx.quadraticCurveTo(-L * 0.18, -H_BODY * 1.45 + wave * 5, -L * 0.52, -H_BODY * 0.96 + wave * 8);
+          ctx.lineTo(-L * 0.36, spineY(0.85) - H_BODY * 0.25);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = f.palette.fin2 + "bf";
+          ctx.beginPath();
+          ctx.moveTo(L * 0.08, spineY(0.38) + H_BODY * 0.42);
+          ctx.quadraticCurveTo(-L * 0.2, H_BODY * 1.48 + wave * 5, -L * 0.52, H_BODY * 1.05 + wave * 8);
+          ctx.lineTo(-L * 0.38, spineY(0.85) + H_BODY * 0.22);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+
+        if (f.species === "cory") {
+          ctx.fillStyle = "rgba(186, 174, 152, 0.72)";
+          ctx.beginPath();
+          ctx.moveTo(tx + 2, ty);
+          ctx.lineTo(tx - L * 0.28, ty - H_BODY * 0.42 + wave * 3);
+          ctx.lineTo(tx - L * 0.16, ty + wave * 1.5);
+          ctx.lineTo(tx - L * 0.28, ty + H_BODY * 0.42 + wave * 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(L * 0.12, spineY(0.36) - H_BODY * 0.62);
+          ctx.lineTo(-L * 0.06, spineY(0.54) - H_BODY * 1.08);
+          ctx.lineTo(-L * 0.16, spineY(0.62) - H_BODY * 0.42);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function drawFishBodyFillAndMarkings(f, L, H_BODY, spineY) {
+        if (f.species === "neon") {
+          // Base translucent silver body
+          const base = ctx.createLinearGradient(0, -H_BODY * 0.5, 0, H_BODY * 0.5);
+          base.addColorStop(0, "#1c3f5e");
+          base.addColorStop(0.5, "#6ea0bd");
+          base.addColorStop(1, "#dcebf2");
+          ctx.fillStyle = base;
+          ctx.fill();
+
+          ctx.clip();
+          // Glowing crimson belly stripe (rear half)
+          ctx.fillStyle = `rgba(255, 38, 68, ${clamp(0.75 + curTheme.neonBoost * 0.22, 0, 1)})`;
+          ctx.beginPath();
+          ctx.moveTo(L * 0.04, spineY(0.42));
+          ctx.lineTo(-L * 0.52, spineY(1));
+          ctx.lineTo(-L * 0.52, H_BODY * 0.65);
+          ctx.lineTo(L * 0.04, H_BODY * 0.65);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bioluminescent electric cyan stripe!
+          ctx.save();
+          if (curTheme.neonBoost > 0.75) {
+            ctx.shadowColor = "#00f0ff";
+            ctx.shadowBlur = 10 * curTheme.neonBoost;
+          }
+          ctx.strokeStyle = `rgba(0, 244, 255, ${clamp(0.85 + curTheme.neonBoost * 0.15, 0, 1)})`;
+          ctx.lineWidth = Math.max(2.6, H_BODY * 0.34);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(L * 0.36, spineY(0.1) - H_BODY * 0.09);
+          ctx.quadraticCurveTo(0, spineY(0.5) - H_BODY * 0.07, -L * 0.44, spineY(0.95) - H_BODY * 0.05);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        if (f.species === "guppy") {
+          const g = ctx.createLinearGradient(0, -H_BODY * 0.5, 0, H_BODY * 0.5);
+          g.addColorStop(0, f.palette.body);
+          g.addColorStop(1, "#fffaf0");
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.clip();
+          ctx.fillStyle = f.palette.tail1 + "99";
+          ctx.beginPath();
+          ctx.ellipse(-L * 0.24, spineY(0.75), L * 0.28, H_BODY * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+
+        if (f.species === "goldfish") {
+          const g = ctx.createLinearGradient(0, -H_BODY * 0.6, 0, H_BODY * 0.6);
+          g.addColorStop(0, f.palette.base);
+          g.addColorStop(0.68, f.palette.base);
+          g.addColorStop(1, f.palette.belly);
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.clip();
+          // Calico organic patches
+          const s = f.spotsSeed;
+          for (let i = 0; i < 3; i++) {
+            const col = f.palette.spots[i % f.palette.spots.length];
+            ctx.fillStyle = col;
+            ctx.globalAlpha = 0.78;
+            ctx.beginPath();
+            const px = lerp(-L * 0.28, L * 0.25, ((s + i * 0.37) % 1));
+            const py = Math.sin(s + i * 2.1) * H_BODY * 0.28;
+            ctx.ellipse(px, py, L * (0.14 + (i % 2) * 0.05), H_BODY * 0.28, i * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          return;
+        }
+
+        if (f.species === "angel") {
+          const g = ctx.createLinearGradient(0, -H_BODY * 0.55, 0, H_BODY * 0.55);
+          g.addColorStop(0, "#aebec9");
+          g.addColorStop(0.5, "#eef4f7");
+          g.addColorStop(1, "#cbd8df");
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.clip();
+          // Iconic dark vertical angelfish bars
+          const barCol = f.angelBarTint === "silver" ? "rgba(32, 42, 52, 0.78)" : "rgba(38, 32, 26, 0.82)";
+          ctx.fillStyle = barCol;
+          for (const bx of [0.3, 0.06, -0.18, -0.38]) {
+            ctx.fillRect(L * bx - L * 0.045, -H_BODY * 0.75, L * 0.09, H_BODY * 1.5);
+          }
+          return;
+        }
+
+        if (f.species === "betta") {
+          const g = ctx.createLinearGradient(-L * 0.45, -H_BODY * 0.5, L * 0.45, H_BODY * 0.5);
+          g.addColorStop(0, f.palette.fin2);
+          g.addColorStop(0.52, f.palette.body);
+          g.addColorStop(1, "#0f172a");
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.clip();
+          // Iridescent scale shimmer line
+          ctx.strokeStyle = f.palette.accent + "77";
+          ctx.lineWidth = H_BODY * 0.16;
+          ctx.beginPath();
+          ctx.moveTo(L * 0.25, spineY(0.2) - H_BODY * 0.12);
+          ctx.quadraticCurveTo(-L * 0.1, spineY(0.6), -L * 0.45, spineY(0.95));
+          ctx.stroke();
+          return;
+        }
+
+        if (f.species === "cory") {
+          const g = ctx.createLinearGradient(0, -H_BODY * 0.65, 0, H_BODY * 0.35);
+          g.addColorStop(0, "#7f7261");
+          g.addColorStop(0.55, "#b7aa95");
+          g.addColorStop(1, "#e2d8c5");
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.clip();
+          // Cute mottled speckles
+          ctx.fillStyle = "rgba(56, 48, 38, 0.52)";
+          for (let i = 0; i < 9; i++) {
+            const sx = lerp(-L * 0.35, L * 0.28, (i * 0.31 + f.spotsSeed) % 1);
+            const sy = lerp(-H_BODY * 0.38, H_BODY * 0.08, (i * 0.61 + f.spotsSeed) % 1);
+            ctx.beginPath();
+            ctx.arc(sx, sy, Math.max(1.2, L * 0.032), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Bandit eye stripe
+          ctx.fillStyle = "rgba(42, 34, 28, 0.68)";
+          ctx.beginPath();
+          ctx.ellipse(L * 0.31, -H_BODY * 0.14, L * 0.06, H_BODY * 0.48, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawShrimpsAndSnails() {
+        for (const s of shrimps) {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.scale(s.dir, 1);
+          const sz = s.size;
+          // Translucent body curve
+          ctx.fillStyle = s.color + "cc";
+          ctx.beginPath();
+          ctx.ellipse(0, -sz * 0.22, sz * 0.62, sz * 0.25, -0.1, 0, Math.PI * 2);
+          ctx.fill();
+          // Tail fan
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.55, -sz * 0.18);
+          ctx.lineTo(-sz * 0.95, -sz * 0.02);
+          ctx.lineTo(-sz * 0.88, -sz * 0.36);
+          ctx.closePath();
+          ctx.fill();
+          // Tiny walking legs
+          ctx.strokeStyle = s.color + "aa";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 4; i++) {
+            const lx = -sz * 0.22 + i * sz * 0.18;
+            const swing = Math.sin(s.phase + i * 1.4) * 2.2;
+            ctx.beginPath();
+            ctx.moveTo(lx, -sz * 0.05);
+            ctx.lineTo(lx + swing, sz * 0.24);
+            ctx.stroke();
+          }
+          // Long waving antennae
+          ctx.strokeStyle = "rgba(255, 200, 195, 0.72)";
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(sz * 0.52, -sz * 0.28);
+          ctx.quadraticCurveTo(sz * 0.95, -sz * 0.65 + Math.sin(s.phase * 0.7) * 4, sz * 1.35, -sz * 0.38);
+          ctx.stroke();
+          // Eye dot
+          ctx.fillStyle = "#111";
+          ctx.beginPath();
+          ctx.arc(sz * 0.48, -sz * 0.31, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const sn of snails) {
+          ctx.save();
+          ctx.translate(sn.x, sn.y);
+          ctx.scale(sn.dir, 1);
+          const sz = sn.size;
+          // Soft foot
+          ctx.fillStyle = "rgba(218, 205, 184, 0.88)";
+          ctx.beginPath();
+          ctx.ellipse(sz * 0.08, sz * 0.22, sz * 0.72, sz * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Tiny antennae
+          ctx.strokeStyle = "rgba(218, 205, 184, 0.85)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(sz * 0.64, sz * 0.14);
+          ctx.lineTo(sz * 0.88, -sz * 0.12 + Math.sin(sn.phase) * 1.5);
+          ctx.moveTo(sz * 0.60, sz * 0.12);
+          ctx.lineTo(sz * 0.78, -sz * 0.18 + Math.cos(sn.phase) * 1.2);
+          ctx.stroke();
+          // Spiral shell
+          ctx.fillStyle = sn.shellColor;
+          ctx.beginPath();
+          ctx.arc(-sz * 0.08, -sz * 0.06, sz * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(70, 42, 24, 0.55)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(-sz * 0.08, -sz * 0.06, sz * 0.3, 0.2, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-sz * 0.08, -sz * 0.06, sz * 0.14, 0.6, Math.PI * 2.1);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawFood() {
+        for (const f of food) {
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.rotate(f.rot);
+          ctx.globalAlpha = clamp(f.life / 4, 0, 1);
+          ctx.fillStyle = f.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, f.size, f.size * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,240,210,0.38)";
+          ctx.beginPath();
+          ctx.ellipse(-f.size * 0.2, -f.size * 0.15, f.size * 0.4, f.size * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawSandPuffs() {
+        for (const p of sandPuffs) {
+          const a = (p.life / p.maxLife) * p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawBubbles() {
+        for (const b of bubbles) {
+          const squeeze = 1 + Math.sin(simTime * 8 + b.phase) * 0.08;
+          const rx = b.r * squeeze;
+          const ry = b.r / squeeze;
+
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.globalAlpha = b.alpha;
+
+          // Glassy rim
+          ctx.strokeStyle = rgb(curTheme.surfaceGlow, 0.85);
+          ctx.lineWidth = Math.max(0.8, b.r * 0.16);
+          ctx.fillStyle = rgb(curTheme.rayColor, 0.12);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Crisp specular highlight dot
+          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.beginPath();
+          ctx.ellipse(-rx * 0.34, -ry * 0.34, rx * 0.26, ry * 0.18, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawParticles() {
+        ctx.save();
+        for (const pt of particles) {
+          const twinkle = 0.7 + 0.3 * Math.sin(simTime * 1.8 + pt.phase);
+          ctx.fillStyle = rgb(curTheme.rayColor, pt.alpha * twinkle);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawForegroundPlants() {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        for (const fp of fgPlants) {
+          const bx = fp.xNorm * W;
+          const by = H + 12;
+          const len = H * fp.heightRatio;
+          const sway = Math.sin(simTime * 1.05 + fp.phase) * (10 + currentStr * 14) + fp.push * 62;
+          const tipX = bx + fp.curve * len + sway;
+          const tipY = by - len;
+          const midX = bx + (fp.curve * len + sway) * 0.42;
+          const midY = by - len * 0.52;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(bx - fp.width, by);
+          ctx.quadraticCurveTo(midX - fp.width * 0.65, midY, tipX, tipY);
+          ctx.quadraticCurveTo(midX + fp.width * 0.65, midY, bx + fp.width, by);
+          ctx.closePath();
+          const l = targetThemeKey === "night" ? 9 : targetThemeKey === "sunset" ? 13 : 16;
+          ctx.fillStyle = `hsla(${fp.hue}, 42%, ${l}%, 0.62)`;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawFloaters() {
+        const currentStr = CURRENT_MODES[currentModeIdx].strength;
+        const nightDim = targetThemeKey === "night" ? -18 : targetThemeKey === "sunset" ? -6 : 0;
+        for (const fl of floaters) {
+          const x = fl.xNorm * W + Math.sin(simTime * 0.55 + fl.phase) * (8 + currentStr * 6);
+          const y = surfaceY(x) + 1;
+
+          ctx.save();
+          // Dangling delicate roots swaying in the current
+          ctx.strokeStyle = `hsla(${fl.hue - 18}, 26%, ${clamp(48 + nightDim, 16, 62)}%, 0.48)`;
+          ctx.lineWidth = 1.0;
+          for (let r = 0; r < fl.roots; r++) {
+            const ox = lerp(-fl.r * 0.45, fl.r * 0.45, fl.roots === 1 ? 0.5 : r / (fl.roots - 1));
+            const rLen = fl.rootLen * (0.72 + (r % 2) * 0.28);
+            const sway = Math.sin(simTime * 1.15 + fl.phase + r) * (8 + currentStr * 12) + currentStr * 10;
+            ctx.beginPath();
+            ctx.moveTo(x + ox, y + 1);
+            ctx.quadraticCurveTo(x + ox + sway * 0.45, y + rLen * 0.52, x + ox + sway, y + rLen);
+            ctx.stroke();
+          }
+
+          // Floating rounded leaf pad
+          ctx.fillStyle = `hsla(${fl.hue}, 48%, ${clamp(34 + nightDim, 10, 52)}%, 0.92)`;
+          ctx.beginPath();
+          ctx.ellipse(x, y - 1.5, fl.r, fl.r * 0.3, Math.sin(simTime * 0.9 + fl.phase) * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `hsla(${fl.hue - 10}, 58%, ${clamp(48 + nightDim, 16, 68)}%, 0.52)`;
+          ctx.beginPath();
+          ctx.ellipse(x - fl.r * 0.22, y - 2.2, fl.r * 0.5, fl.r * 0.14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawWaterSurface() {
+        ctx.save();
+
+        // Darkened air / ceiling band above the water surface
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W, 0);
+        for (let x = W; x >= 0; x -= 16) {
+          ctx.lineTo(x, surfaceY(x));
+        }
+        ctx.closePath();
+        const sky = ctx.createLinearGradient(0, 0, 0, Math.max(40, H * 0.08));
+        if (targetThemeKey === "sunset") {
+          sky.addColorStop(0, "#1c1224");
+          sky.addColorStop(1, "rgba(182, 118, 96, 0.72)");
+        } else if (targetThemeKey === "night") {
+          sky.addColorStop(0, "#02060f");
+          sky.addColorStop(1, "rgba(18, 42, 78, 0.78)");
+        } else {
+          sky.addColorStop(0, "#031624");
+          sky.addColorStop(1, "rgba(86, 178, 206, 0.68)");
+        }
+        ctx.fillStyle = sky;
+        ctx.fill();
+
+        // Bright glistening water meniscus edge
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 14) {
+          const y = surfaceY(x);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = rgb(curTheme.surfaceGlow, 0.85);
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = rgb(curTheme.surfaceGlow, 0.9);
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+
+        // Secondary delicate internal reflection wave
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 18) {
+          const y = surfaceY(x, simTime + 0.9) + 7;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = rgb(curTheme.surfaceGlow, 0.25);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Surface ripples from food drops & popping bubbles
+        for (const r of surfaceRipples) {
+          ctx.strokeStyle = rgb(curTheme.surfaceGlow, r.alpha);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(r.x, r.y + 2, r.r, Math.max(2, r.r * 0.14), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawShockwaves() {
+        for (const s of shockwaves) {
+          ctx.save();
+          ctx.strokeStyle = rgb(curTheme.surfaceGlow, s.alpha);
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawGlassOverlay() {
+        // Subtle atmospheric mood tint
+        ctx.fillStyle = rgb(curTheme.ambientTint, curTheme.ambientAlpha);
+        ctx.fillRect(0, 0, W, H);
+
+        // Edge vignette for genuine aquarium glass depth
+        const vig = ctx.createRadialGradient(
+          W * 0.5,
+          H * 0.48,
+          Math.min(W, H) * 0.34,
+          W * 0.5,
+          H * 0.5,
+          Math.max(W, H) * 0.72
+        );
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(0, 6, 14, 0.48)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft diagonal glass sheen
+        const glare = ctx.createLinearGradient(0, 0, W * 0.45, H * 0.75);
+        glare.addColorStop(0, "rgba(255,255,255,0.045)");
+        glare.addColorStop(0.28, "rgba(255,255,255,0.015)");
+        glare.addColorStop(0.32, "rgba(255,255,255,0)");
+        ctx.fillStyle = glare;
+        ctx.fillRect(0, 0, W, H);
+
+        // Fine tactile grain
+        if (grainPattern) {
+          ctx.fillStyle = grainPattern;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      function render() {
+        drawWaterBackground();
+        drawGodRays();
+
+        // Background depth layer plants + subtle atmospheric haze
+        for (const p of bgPlants) drawPlant(p);
+        ctx.fillStyle = rgb(curTheme.fogColor, 0.22);
+        ctx.fillRect(0, 0, W, H);
+
+        drawRocks(0);
+        drawDriftwood();
+        drawRocks(1);
+
+        // Back half of midground plants
+        for (const p of plants) {
+          if (p.depth < 0.62) drawPlant(p);
+        }
+
+        drawSubstrate();
+        drawShrimpsAndSnails();
+        drawSandPuffs();
+
+        // Depth-sorted swimming fish
+        const sortedFish = fish.slice().sort((a, b) => a.depth - b.depth);
+        for (const f of sortedFish) drawFish(f);
+
+        drawFood();
+
+        // Front half of midground plants (fish swim gracefully *between* plants!)
+        for (const p of plants) {
+          if (p.depth >= 0.62) drawPlant(p);
+        }
+
+        drawBubbles();
+        drawParticles();
+        drawWaterSurface();
+        drawFloaters();
+        drawShockwaves();
+        drawForegroundPlants();
+        drawGlassOverlay();
+      }
+
+      // Main animation loop
+      function loop(now) {
+        const rawDt = (now - lastFrame) / 1000;
+        lastFrame = now;
+        const dt = Math.min(rawDt, 0.05);
+
+        if (!paused) {
+          simTime += dt;
+          updateTheme(dt);
+          updatePlants(dt);
+          updateBubbles(dt);
+          updateFood(dt);
+          updateParticles(dt);
+          updateFish(dt);
+          updateShrimpsAndSnails(dt);
+        }
+
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Resize handler
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        buildAquascape();
+        initParticles();
+        // Keep existing fish inside resized tank bounds
+        for (const f of fish) {
+          f.x = clamp(f.x, 30, Math.max(40, W - 30));
+          f.y = clamp(f.y, surfaceY(f.x) + 18, sandY(f.x) - 10);
+        }
+      }
+
+      // Event Listeners
+      window.addEventListener("resize", resize);
+
+      canvas.addEventListener("pointermove", (e) => {
+        const now = performance.now();
+        const dt = Math.max(0.016, (now - pointer.lastMove) / 1000);
+        if (pointer.active) {
+          pointer.vx = (e.clientX - pointer.x) / dt;
+          pointer.vy = (e.clientY - pointer.y) / dt;
+        }
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+        pointer.lastMove = now;
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        pointer.active = false;
+      });
+
+      let clickTimer = null;
+      canvas.addEventListener("click", (e) => {
+        if (spawnMenu.classList.contains("open")) {
+          spawnMenu.classList.remove("open");
+          btnSpawn.classList.remove("active");
+          return;
+        }
+        // Delay single click slightly so double click doesn't also drop food unnecessarily
+        if (clickTimer) {
+          clearTimeout(clickTimer);
+          clickTimer = null;
+          addShockwave(e.clientX, e.clientY);
+          return;
+        }
+        clickTimer = setTimeout(() => {
+          clickTimer = null;
+          spawnFood(e.clientX, e.clientY, 6);
+        }, 210);
+      });
+
+      // UI Controls
+      btnFeed.addEventListener("click", (e) => {
+        e.stopPropagation();
+        spawnFood(rand(W * 0.25, W * 0.75), surfaceY(W * 0.5) + 10, 9);
+      });
+
+      btnSpawn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = spawnMenu.classList.toggle("open");
+        btnSpawn.classList.toggle("active", open);
+      });
+
+      spawnMenu.querySelectorAll("[data-spawn]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          spawnByType(btn.dataset.spawn);
+        });
+      });
+
+      lightBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          targetThemeKey = btn.dataset.light;
+          modeText.textContent = THEMES[targetThemeKey].label;
+          lightBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      btnBubbles.addEventListener("click", () => {
+        bubblesEnabled = !bubblesEnabled;
+        btnBubbles.classList.toggle("active", bubblesEnabled);
+      });
+
+      btnCurrent.addEventListener("click", () => {
+        currentModeIdx = (currentModeIdx + 1) % CURRENT_MODES.length;
+        currentLabel.textContent = CURRENT_MODES[currentModeIdx].name;
+        btnCurrent.classList.toggle("active", currentModeIdx > 0);
+      });
+
+      btnSound.addEventListener("click", () => {
+        const on = Sound.toggle();
+        soundIcon.textContent = on ? "🔊" : "🔇";
+        btnSound.classList.toggle("active", on);
+      });
+
+      btnPause.addEventListener("click", () => {
+        paused = !paused;
+        pauseIcon.textContent = paused ? "▶️" : "⏸";
+        btnPause.classList.toggle("active", paused);
+      });
+
+      btnFullscreen.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          paused = !paused;
+          pauseIcon.textContent = paused ? "▶️" : "⏸";
+          btnPause.classList.toggle("active", paused);
+        } else if (e.key.toLowerCase() === "f") {
+          spawnFood(rand(W * 0.25, W * 0.75), surfaceY(W * 0.5) + 10, 8);
+        }
+      });
+
+      // Auto-fade hint & softly dim controls when idle
+      setTimeout(() => hintEl.classList.add("hidden"), 6500);
+
+      let idleTimer = null;
+      function resetIdle() {
+        controlsWrap.classList.remove("auto-hidden");
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          if (!spawnMenu.classList.contains("open")) {
+            controlsWrap.classList.add("auto-hidden");
+          }
+        }, 7000);
+      }
+      window.addEventListener("pointermove", resetIdle);
+      window.addEventListener("click", resetIdle);
+      resetIdle();
+
+      // Boot!
+      buildGrain();
+      resize();
+      initCreatures();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
